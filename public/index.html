@@ -836,6 +836,30 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         .has-headline #home { padding-top: 7.5rem; }
         .news-ticker { display: inline-block; white-space: nowrap; padding-left: 100%; animation: news-scroll 18s linear infinite; }
         @keyframes news-scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+        body.anniversary-on { background: #171522; }
+        .anniv-only { display: none; }
+        body.anniversary-on .anniv-only { display: block; }
+        .anniv-hero { position: relative; overflow: hidden; padding: 7rem 1.25rem 4rem; background: radial-gradient(80% 60% at 50% 0%, rgba(245,203,98,.18), transparent 55%), #171522; }
+        .anniv-kicker { letter-spacing: .28em; text-transform: uppercase; color: #F5CB62; font-size: .72rem; }
+        .anniv-title { margin: .4rem 0 0; font-size: clamp(2.4rem, 8vw, 5.4rem); line-height: .95; color: #fff; }
+        .anniv-sub { margin: .8rem 0 0; color: #FFD43B; font-size: clamp(1rem, 2.4vw, 1.4rem); }
+        .anniv-copy { max-width: 42rem; margin: 1rem auto 0; color: #DCD6E8; }
+        .anniv-actions { display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; margin-top: 1.4rem; }
+        .anniv-btn { border-radius: 999px; padding: .8rem 1.2rem; font-weight: 700; border: 1px solid #F5CB62; color: #171522; background: #F5CB62; }
+        .anniv-btn.ghost { background: transparent; color: #F5CB62; }
+        .anniv-logo { width: min(420px, 88vw); margin: 1.2rem auto 0; display: block; }
+        .anniv-verity { width: 92px; height: 92px; object-fit: cover; border-radius: 50%; border: 3px solid #FFD43B; margin: 1rem auto 0; }
+        .anniv-count { display: flex; gap: .6rem; justify-content: center; margin-top: 1.4rem; flex-wrap: wrap; }
+        .anniv-count span { min-width: 72px; padding: .6rem .4rem; border: 1px solid rgba(245,203,98,.4); border-radius: 14px; background: rgba(255,255,255,.04); }
+        .anniv-count b { display: block; font-size: 1.4rem; color: #FFD43B; }
+        .anniv-section { max-width: 1100px; margin: 0 auto; padding: 3rem 1.25rem; }
+        .anniv-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+        .anniv-card { border: 1px solid rgba(245,203,98,.28); border-radius: 18px; padding: 1rem; background: rgba(23,23,23,.7); }
+        .anniv-note { color: #DCD6E8; font-size: .85rem; }
+        .anniv-intro { position: fixed; inset: 0; z-index: 22000; background: #171522; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1.5rem; }
+        .anniv-intro.is-out { opacity: 0; pointer-events: none; transition: opacity .5s; }
+        .anniv-skip { position: absolute; top: 16px; right: 16px; border: 1px solid #F5CB62; color: #F5CB62; background: transparent; border-radius: 999px; padding: .55rem .9rem; }
+        @media (prefers-reduced-motion: reduce) { .anniv-intro { display: none; } }
 
         @media (max-width: 768px) {
             #verity-orb { width: 56px; height: 56px; }
@@ -1259,6 +1283,8 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
                 <!-- Desktop Links -->
                 <div class="hidden lg:flex items-center gap-8 text-xs font-bold tracking-wider">
                     <a href="#home" class="text-[#FFD700] hover:text-[#FFE600] flex items-center gap-2 transition"><i class="fa-solid fa-house"></i> HOME</a>
+                    <a href="#anniversary" class="anniv-only text-gray-300 hover:text-[#FFD700] flex items-center gap-2 transition"><i class="fa-solid fa-star"></i> ANNIVERSARY</a>
+                    <a href="#movie-booth" class="anniv-only text-gray-300 hover:text-[#FFD700] flex items-center gap-2 transition"><i class="fa-solid fa-film"></i> MOVIE BOOTH</a>
                     <a href="#about" class="text-gray-300 hover:text-[#FFD700] flex items-center gap-2 transition"><i class="fa-solid fa-circle-info"></i> ABOUT</a>
                     <a href="#projects" class="text-gray-300 hover:text-[#FFD700] flex items-center gap-2 transition"><i class="fa-solid fa-border-all"></i> PROJECTS</a>
                     <a href="#events" class="text-gray-300 hover:text-[#FFD700] flex items-center gap-2 transition"><i class="fa-solid fa-calendar-days"></i> EVENTS</a>
@@ -1310,6 +1336,66 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         <a href="#join" class="block w-full max-w-xs py-3 text-xl font-bold" onclick="document.getElementById('mobile-menu').classList.remove('is-open')">Join the Club</a>
         <a href="#contact" class="block w-full max-w-xs py-3 text-xl font-bold" onclick="document.getElementById('mobile-menu').classList.remove('is-open')">Contact</a>
     </div>
+
+    <div id="anniv-intro" class="anniv-intro hidden">
+        <button type="button" class="anniv-skip" onclick="skipAnniversaryIntro()">Skip intro</button>
+        <div>
+            <img src="images/ms-shs-10th.png" alt="Mabayuan Senior High School 10th Founding Anniversary" style="width:min(520px,88vw);margin:0 auto 1rem">
+            <p class="anniv-kicker">Mabayuan Senior High School presents</p>
+            <h2 class="anniv-title" style="font-size:clamp(2rem,7vw,4rem)">Celebrating 10 years</h2>
+            <img src="verity-faces/smiling.jpg" alt="Verity" class="anniv-verity">
+            <p class="anniv-copy">Verity welcomes you to the anniversary edition.</p>
+        </div>
+    </div>
+
+    <section id="anniversary" class="anniv-only anniv-hero">
+        <p class="anniv-kicker">Mabayuan Senior High School presents</p>
+        <h2 class="anniv-title">Celebrating 10 years</h2>
+        <p class="anniv-sub">A decade of dreams, memories & excellence</p>
+        <p class="anniv-copy">Honoring our journey, celebrating our achievements, and looking forward to the future of the Mabayuan community.</p>
+        <img class="anniv-logo" src="images/ms-shs-10th.png" alt="10th Founding Anniversary emblem">
+        <img class="anniv-verity" src="verity-faces/idle.jpg" alt="Verity">
+        <div class="anniv-actions">
+            <a class="anniv-btn" href="#anniv-journey">Explore the anniversary</a>
+            <a class="anniv-btn ghost" href="#anniv-schedule">View event schedule</a>
+        </div>
+        <div class="anniv-count" id="anniv-count"></div>
+    </section>
+
+    <section id="anniv-journey" class="anniv-only anniv-section">
+        <h3 class="text-3xl text-[#FFD43B] mb-2">Our journey through the years</h3>
+        <p class="anniv-note mb-4">Placeholder timeline. Organizers can replace these entries with verified school history.</p>
+        <div class="anniv-grid">
+            <article class="anniv-card"><b>2016</b><p class="anniv-note">Mabayuan Senior High School was established in 2016. Month and day are not confirmed.</p></article>
+            <article class="anniv-card"><b>Growing years</b><p class="anniv-note">Add confirmed school milestones here.</p></article>
+            <article class="anniv-card"><b>Today</b><p class="anniv-note">The 10th founding anniversary edition.</p></article>
+        </div>
+    </section>
+
+    <section id="anniv-schedule" class="anniv-only anniv-section">
+        <h3 class="text-3xl text-[#FFD43B] mb-2">Events and schedule</h3>
+        <p class="anniv-note mb-4">No confirmed schedule has been entered yet. Existing club events still appear in the Events section below.</p>
+        <div class="anniv-grid" id="anniv-schedule-list"></div>
+    </section>
+
+    <section id="movie-booth" class="anniv-only anniv-section">
+        <h3 class="text-3xl text-[#FFD43B] mb-2">Multimedia Club movie booth</h3>
+        <p class="anniv-note mb-4">Informational only. Movie titles, times, and ticket prices need organizer confirmation. Discussed options were PHP 20 and PHP 30.</p>
+        <div class="anniv-grid">
+            <article class="anniv-card"><b>Screening list</b><p class="anniv-note">Add approved titles here.</p></article>
+            <article class="anniv-card"><b>Booth location</b><p class="anniv-note">Add the confirmed booth or room here.</p></article>
+            <article class="anniv-card"><b>Tickets</b><p class="anniv-note">Price options pending confirmation: PHP 20 or PHP 30.</p></article>
+        </div>
+    </section>
+
+    <section id="anniv-gallery" class="anniv-only anniv-section">
+        <h3 class="text-3xl text-[#FFD43B] mb-2">Anniversary gallery</h3>
+        <div class="anniv-grid">
+            <img src="images/banner.jpg" alt="School banner" class="rounded-2xl w-full h-48 object-cover">
+            <img src="images/class-photo.jpg" alt="Class photo" class="rounded-2xl w-full h-48 object-cover">
+            <img src="images/ms-shs-10th.png" alt="Anniversary emblem" class="rounded-2xl w-full h-48 object-contain bg-black">
+        </div>
+    </section>
 
     <!-- NEW HERO SECTION -->
     <section id="home" class="relative min-h-[100dvh] flex flex-col items-center justify-center overflow-hidden pt-20 bg-black">
@@ -4862,7 +4948,7 @@ function closePublicPage() {
   }
   function open() {
     var today = manilaDate();
-    if (today < "2026-12-01" || today > "2026-12-11") return;
+    if (today < "2026-12-10" || today > "2026-12-11") return;
     popup.classList.remove("hidden");
     burst();
   }
@@ -4871,6 +4957,60 @@ function closePublicPage() {
   };
   window.addEventListener("resize", resize);
   setTimeout(open, 1600);
+})();
+</script>
+<script>
+(function () {
+  var CONFIG = {
+    enabled: true,
+    start: "2026-12-10",
+    end: "2026-12-11",
+    eventAt: "2026-12-10T08:00:00+08:00"
+  };
+  function manilaDate() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  }
+  var params = new URLSearchParams(location.search);
+  var today = manilaDate();
+  var on = CONFIG.enabled && today >= CONFIG.start && today <= CONFIG.end;
+  if (params.get("anniversary") === "1") on = true;
+  if (params.get("anniversary") === "0") on = false;
+  if (!on) return;
+  document.body.classList.add("anniversary-on");
+  var intro = document.getElementById("anniv-intro");
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var seen = false;
+  try { seen = sessionStorage.getItem("ms-anniv-intro") === "1"; } catch (e) {}
+  window.skipAnniversaryIntro = function () {
+    if (intro) intro.classList.add("hidden");
+    try { sessionStorage.setItem("ms-anniv-intro", "1"); } catch (e) {}
+  };
+  if (intro && !reduced && !seen) {
+    intro.classList.remove("hidden");
+    setTimeout(window.skipAnniversaryIntro, 4500);
+  }
+  var count = document.getElementById("anniv-count");
+  function tick() {
+    if (!count) return;
+    var endAt = new Date("2026-12-11T23:59:00+08:00").getTime();
+    var startAt = new Date(CONFIG.eventAt).getTime();
+    var now = Date.now();
+    if (now > endAt) { count.innerHTML = "<p class='anniv-note'>The anniversary celebration has ended. The archive remains available.</p>"; return; }
+    if (now >= startAt) { count.innerHTML = "<p class='anniv-note'>The 10th founding anniversary celebration is happening now, December 10–11.</p>"; return; }
+    var left = startAt - now;
+    var d = Math.floor(left / 86400000);
+    var h = Math.floor(left / 3600000) % 24;
+    var m = Math.floor(left / 60000) % 60;
+    var s = Math.floor(left / 1000) % 60;
+    count.innerHTML = [d + " days", h + " hours", m + " minutes", s + " seconds"].map(function (item) {
+      var parts = item.split(" ");
+      return "<span><b>" + parts[0] + "</b>" + parts[1] + "</span>";
+    }).join("");
+  }
+  tick();
+  setInterval(tick, 1000);
+  var list = document.getElementById("anniv-schedule-list");
+  if (list) list.innerHTML = "<article class='anniv-card'><b>Placeholder</b><p class='anniv-note'>Add a confirmed anniversary activity here.</p></article>";
 })();
 </script>
 </body>

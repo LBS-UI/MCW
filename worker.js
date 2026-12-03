@@ -339,6 +339,11 @@ function memberNumber() {
 async function handleMembers(request, env, url) {
   if (!env.DB) return json(503, { error: "D1 database is not bound" });
   try {
+    if (url.pathname === "/api/members/count") {
+      if (!env.DB) return json(503, { error: "D1 database is not bound" });
+      const row = await env.DB.prepare("SELECT COUNT(*) AS total FROM users").first();
+      return json(200, { total: Number(row && row.total) || 0 });
+    }
     if (url.pathname === "/api/members/profile") {
       const number = (url.searchParams.get("m") || "").trim();
       if (!number) return json(200, { result: "INVALID" });
@@ -517,11 +522,17 @@ async function handlePresence(request, env) {
       const body = await request.json().catch(function () { return {}; });
       const id = String(body.id || "").slice(0, 80);
       if (!id) return json(400, { error: "Missing visitor id" });
-      await env.DB.prepare("INSERT OR REPLACE INTO site_presence (id, label, last_seen) VALUES (?, ?, ?)").bind(id, String(body.label || "Visitor").slice(0, 80), new Date().toISOString()).run();
+      if (body.leave) {
+        await env.DB.prepare("DELETE FROM site_presence WHERE id = ?").bind(id).run();
+      } else {
+        await env.DB.prepare("INSERT OR REPLACE INTO site_presence (id, label, last_seen) VALUES (?, ?, ?)").bind(id, String(body.label || "Visitor").slice(0, 80), new Date().toISOString()).run();
+      }
     }
-    const cutoff = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-    const rows = await env.DB.prepare("SELECT label, last_seen FROM site_presence WHERE last_seen >= ? ORDER BY last_seen DESC").bind(cutoff).all();
-    return json(200, { active: (rows.results || []).length, visitors: rows.results || [] });
+    const cutoff = new Date(Date.now() - 45 * 1000).toISOString();
+    await env.DB.prepare("DELETE FROM site_presence WHERE last_seen < ?").bind(cutoff).run();
+    const rows = await env.DB.prepare("SELECT id, label, last_seen FROM site_presence WHERE last_seen >= ? ORDER BY last_seen DESC").bind(cutoff).all();
+    const visitors = rows.results || [];
+    return json(200, { active: visitors.length, visitors: visitors });
   } catch (error) {
     return json(200, { active: 0, visitors: [], error: error.message || "Presence unavailable" });
   }

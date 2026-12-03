@@ -2981,14 +2981,21 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         async function refreshClubToken() { if (!currentUser) return; }
         function authHeaders() { return { "Content-Type": "application/json" }; }
         async function loadClubUsers() {
-            const response = await fetch("/api/accounts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "list" }) });
+            const response = await fetch("/api/accounts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (safeStorage.getItem("mm_api_token") || "") }, body: JSON.stringify({ action: "list" }) });
             const data = await response.json().catch(function () { return {}; });
-            if (response.ok && data.users) users = data.users.map(function (row) { return { id: row.id, username: row.username, email: row.email, role: row.role, joined: row.created_at, active: true, online: false }; });
+            if (response.ok && data.users) {
+                const online = new Set((window.liveVisitors || []).map(function (row) { return String(row.label || "").toLowerCase(); }));
+                users = data.users.map(function (row) {
+                    return { id: row.id, username: row.username, email: row.email, role: row.role, joined: row.created_at, active: true, online: online.has(String(row.username || "").toLowerCase()) };
+                });
+                updateMemberCountUI();
+            }
         }
         async function refreshVisitorCount() {
             const response = await fetch("/api/presence");
             const data = await response.json().catch(function () { return {}; });
             const count = data.active || 0;
+            window.liveVisitors = data.visitors || [];
             const profile = document.getElementById("profile-visitor-count");
             if (profile) profile.textContent = count + " active visitor" + (count === 1 ? "" : "s");
             const admin = document.getElementById("active-visitors");
@@ -2996,8 +3003,15 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
             const live = document.getElementById("live-visit-count");
             const badge = document.getElementById("live-visits");
             if (live) live.textContent = String(count);
-            if (badge && currentUser && ["Admin", "Developer", "Owner"].includes(currentUser.role)) badge.classList.remove("hidden");
-            if (badge && currentUser && ["Admin", "Developer", "Owner"].includes(currentUser.role)) badge.classList.add("flex");
+            if (badge && currentUser && ["Admin", "Developer", "Owner"].includes(currentUser.role)) {
+                badge.classList.remove("hidden");
+                badge.classList.add("flex");
+            }
+            users.forEach(function (user) {
+                user.online = window.liveVisitors.some(function (row) { return String(row.label || "").toLowerCase() === String(user.username || "").toLowerCase(); });
+            });
+            if (document.getElementById("admin-users-table")) renderAdminUsers();
+            if (document.getElementById("live-users-list")) renderLiveOnlineUsers();
             return count;
         }
         async function memberApi(path, body) {
@@ -3068,13 +3082,22 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
             alert("New QR link: " + verifyUrl);
         }
         function startPresence() {
-            let id = sessionStorage.getItem("mm_visitor");
-            if (!id) { id = "v-" + Date.now(); sessionStorage.setItem("mm_visitor", id); }
-            const beat = function () { fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, label: currentUser ? currentUser.username : "Visitor" }) }).catch(function () {}); };
+            let id = localStorage.getItem("mm_visitor");
+            if (!id) { id = "v-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); localStorage.setItem("mm_visitor", id); }
+            if (currentUser && currentUser.id) id = "user-" + currentUser.id;
+            const beat = function (leave) {
+                const body = JSON.stringify({ id: id, label: currentUser ? currentUser.username : "Visitor", leave: !!leave });
+                if (leave && navigator.sendBeacon) {
+                    navigator.sendBeacon("/api/presence", new Blob([body], { type: "application/json" }));
+                    return;
+                }
+                fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true }).catch(function () {});
+            };
             beat();
             refreshVisitorCount();
-            setInterval(beat, 20000);
-            setInterval(refreshVisitorCount, 10000);
+            setInterval(beat, 10000);
+            setInterval(refreshVisitorCount, 8000);
+            window.addEventListener("pagehide", function () { beat(true); });
         }
         async function loadLiveData() {
             try {
@@ -4563,8 +4586,13 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
             }
         }
 
-        function updateMemberCountUI() {
-            const count = users.length;
+        async function updateMemberCountUI() {
+            let count = users.length;
+            try {
+                const response = await fetch("/api/members/count");
+                const data = await response.json();
+                if (response.ok && typeof data.total === "number") count = data.total;
+            } catch (e) {}
             const heroCount = document.getElementById('hero-member-count');
             const aboutCount = document.getElementById('about-member-count');
             if (heroCount) heroCount.textContent = count;

@@ -9,17 +9,17 @@
   *, *::before, *::after { box-sizing: border-box; }
 
   :root{
-    --bg:        #0a0a07;
-    --panel:     #14130d;
-    --border:    #2c2a1f;
-    --border-2:  #413d2b;
-    --text:      #f6f3e6;
-    --muted:     #b3ad97;
-    --dim:       #7c7663;
+    --bg:        #050505;
+    --panel:     #171717;
+    --border:    rgba(255, 215, 0, 0.32);
+    --border-2:  rgba(255, 215, 0, 0.5);
+    --text:      #FFFFFF;
+    --muted:     #C8C8C8;
+    --dim:       #C8C8C8;
 
-    --yellow:    #ffd400;
-    --yellow-2:  #ffb800;
-    --yellow-3:  #ffe873;
+    --yellow:    #FFD700;
+    --yellow-2:  #FFE600;
+    --yellow-3:  #FFF3A0;
 
     --head-h:    72px;
 
@@ -36,7 +36,7 @@
 
   body {
     margin: 0;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
     color: var(--text);
     background:
       radial-gradient(1000px 640px at 50% -12%, rgba(255,212,0,.08) 0%, rgba(255,212,0,0) 66%),
@@ -853,11 +853,8 @@
     inset: 0;
     background: linear-gradient(180deg, transparent 48%, rgba(0,0,0,.62));
   }
-  .poster-emoji {
-    font-size: clamp(34px, 9vw, 58px);
-    filter: drop-shadow(0 12px 24px rgba(0,0,0,.65));
-    z-index: 1;
-  }
+  .poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+  .poster-title { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; font-weight: 800; font-size: 12px; color: #fff; text-shadow: 0 2px 10px #000; }
 
   .badge {
     position: absolute;
@@ -2262,10 +2259,12 @@
               data-id="${m.id}"
               style="--hue:${m.hue}"
               ${soldOut ? 'disabled aria-disabled="true"' : ''}>
-        <div class="poster" style="${m.image ? 'background-image:url(' + m.image + ');background-size:cover;background-position:center' : ''}">
+        <div class="poster">
           <span class="badge">${m.rating}</span>
           ${soldOut ? '<span class="soldout-badge">SOLD OUT</span>' : ''}
-          <span class="poster-emoji" style="${m.image ? 'opacity:.35' : ''}">${m.emoji}</span>
+          <img class="poster-img" src="${encodeURI(m.image || '')}" alt="" onerror="this.remove()">
+          <span class="poster-emoji">${m.emoji}</span>
+          <span class="poster-title">${m.title}</span>
         </div>
         <div class="card-info">
           <h3>${m.title}</h3>
@@ -2292,7 +2291,8 @@
       const low = !out && left <= 5;
 
       return `
-        <div class="a4-pane${out ? ' is-out' : ''}" style="--hue:${m.hue};${m.image ? 'background-image:url(' + m.image + ');background-size:cover;background-position:center' : ''}">
+        <div class="a4-pane${out ? ' is-out' : ''}" style="--hue:${m.hue}">
+          <img class="poster-img" src="${encodeURI(m.image || '')}" alt="" onerror="this.remove()">
           <div class="a4-pane-info">
             <h4>${m.title}</h4>
             <p>${m.genre}</p>
@@ -2301,7 +2301,7 @@
             </span>
           </div>
           <span class="a4-rating">${m.rating}</span>
-          <span class="a4-emoji" style="${m.image ? 'opacity:.35' : ''}">${m.emoji}</span>
+          <span class="a4-emoji">${m.emoji}</span>
         </div>
       `;
     }).join('');

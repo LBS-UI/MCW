@@ -3977,8 +3977,7 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         window.stayOnWebsite = function () {
             sessionStorage.setItem("mm_movie_choice", "stay");
             addVerityMessage("Okay, we will stay here. Ask me anything.");
-            const buttons = document.querySelectorAll(".verity-quick-replies");
-            buttons.forEach(function (node) { node.remove(); });
+            document.querySelectorAll(".verity-quick-replies").forEach(function (node) { node.remove(); });
         };
         window.visitMovieBooth = function () {
             sessionStorage.setItem("mm_movie_choice", "booth");
@@ -4005,6 +4004,7 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         setTimeout(function () {
             if (!document.getElementById("mmc-intro-overlay")) offerMovieBooth();
         }, 4200);
+        function offerVerityTour() {
             if (!verityGreetingAdded) {
                 verityGreetingAdded = true;
                 addVerityMessage("Want a tour of the multimedia club?", { speak: true });

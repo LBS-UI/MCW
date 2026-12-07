@@ -858,7 +858,13 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         .anniv-note { color: #DCD6E8; font-size: .85rem; }
         .anniv-intro { position: fixed; inset: 0; z-index: 22000; background: #171522; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1.5rem; }
         .anniv-intro.is-out { opacity: 0; pointer-events: none; transition: opacity .5s; }
-        .anniv-skip { position: absolute; top: 16px; right: 16px; border: 1px solid #F5CB62; color: #F5CB62; background: transparent; border-radius: 999px; padding: .55rem .9rem; }
+        .movie-choice { position: fixed; inset: 0; z-index: 21000; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(5,5,5,.72); }
+        .movie-choice-card { width: min(420px, 100%); border-radius: 28px; border: 1px solid rgba(255,215,0,.4); background: #101010; padding: 1.2rem; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+        .movie-choice-face { width: 96px; height: 96px; object-fit: cover; border-radius: 50%; border: 3px solid #FFD700; margin: 0 auto .8rem; }
+        .movie-choice-bubble { background: #171717; border: 1px solid rgba(255,215,0,.25); border-radius: 22px; padding: 1rem; color: #fff; }
+        .movie-choice-actions { display: grid; gap: .7rem; margin-top: 1rem; }
+        .movie-choice-actions button { border-radius: 999px; padding: .85rem 1rem; font-weight: 700; }
+        .movie-choice-stay { background: transparent; color: #FFD700; border: 1px solid rgba(255,215,0,.5); }
         @media (prefers-reduced-motion: reduce) { .anniv-intro { display: none; } }
 
         @media (max-width: 768px) {
@@ -1920,6 +1926,19 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         </div>
     </div>
 
+    <div id="movie-choice" class="hidden movie-choice">
+        <div class="movie-choice-card">
+            <img src="verity-faces/smiling.jpg" alt="Verity" class="movie-choice-face">
+            <div class="movie-choice-bubble">
+                <p class="text-xs tracking-[0.2em] uppercase text-[#FFD700] mb-2">Verity</p>
+                <p>Do you wish to visit the movie booth or stay here on the website?</p>
+            </div>
+            <div class="movie-choice-actions">
+                <button type="button" class="btn-gold" onclick="visitMovieBooth()">Visit the movie booth</button>
+                <button type="button" class="movie-choice-stay" onclick="stayOnWebsite()">Stay on the website</button>
+            </div>
+        </div>
+    </div>
     <div id="movie-teleport" class="hidden fixed inset-0 z-[23000] flex items-center justify-center bg-black text-[#FFD43B]">
         <div class="text-center">
             <p class="text-sm tracking-[0.3em] uppercase mb-3">Entering the movie booth</p>
@@ -3965,22 +3984,19 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         }
         function offerMovieBooth() {
             if (sessionStorage.getItem("mm_movie_choice")) return;
-            addVerityMessage("Do you wish to visit the movie booth or stay here on the website?", { speak: true });
-            const chatContainer = document.getElementById("chat-messages");
-            if (!chatContainer) return;
-            const replyDiv = document.createElement("div");
-            replyDiv.className = "flex gap-2 mt-2 verity-quick-replies";
-            replyDiv.innerHTML = '<button onclick="visitMovieBooth()" class="px-4 py-1.5 text-sm rounded-2xl bg-[#FFD700] text-[#0a0803] font-medium">Visit movie booth</button><button onclick="stayOnWebsite()" class="px-4 py-1.5 text-sm rounded-2xl border border-white/30">Stay here</button>';
-            chatContainer.appendChild(replyDiv);
-            showVerityChat();
+            const card = document.getElementById("movie-choice");
+            if (card) { card.classList.remove("hidden"); }
+            if (typeof speakVerity === "function" && verityVoiceEnabled) speakVerity("Do you wish to visit the movie booth or stay here on the website?");
         }
         window.stayOnWebsite = function () {
             sessionStorage.setItem("mm_movie_choice", "stay");
-            addVerityMessage("Okay, we will stay here. Ask me anything.");
-            document.querySelectorAll(".verity-quick-replies").forEach(function (node) { node.remove(); });
+            const card = document.getElementById("movie-choice");
+            if (card) card.classList.add("hidden");
         };
         window.visitMovieBooth = function () {
             sessionStorage.setItem("mm_movie_choice", "booth");
+            const card = document.getElementById("movie-choice");
+            if (card) card.classList.add("hidden");
             const overlay = document.getElementById("movie-teleport");
             const number = document.getElementById("movie-teleport-count");
             if (!overlay || !number) { window.location.href = "movie.html"; return; }

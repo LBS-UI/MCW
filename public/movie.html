@@ -1820,6 +1820,15 @@
 </style>
 </head>
 <body>
+<div id="ticket-view" hidden style="position:fixed;inset:0;z-index:700;background:#050505;color:#fff;display:flex;align-items:center;justify-content:center;padding:1.2rem">
+  <div style="width:min(420px,100%);border:1px solid rgba(255,215,0,.4);border-radius:24px;padding:1.2rem;background:#101010">
+    <p style="color:#FFD700;letter-spacing:.2em;text-transform:uppercase;font-size:.75rem">Verified ticket</p>
+    <h1 id="scan-title" style="margin:.4rem 0">Loading ticket…</h1>
+    <p id="scan-meta" style="color:#C8C8C8"></p>
+    <p id="scan-code" style="color:#FFD700;font-weight:700"></p>
+    <a href="movie.html" style="display:inline-block;margin-top:1rem;color:#050505;background:#FFD700;border-radius:999px;padding:.7rem 1rem;text-decoration:none;font-weight:700">Back to movie booth</a>
+  </div>
+</div>
 
 <!-- ================= CINEMA INTRO (countdown only) ================= -->
 <div class="cinema-intro" id="cinemaIntro">
@@ -2724,10 +2733,35 @@
     openStage();
   });
 
-  function reserveTickets() {
-    const key = stockKey(state.day.key, state.movie.id);
-    SOLD[key] = (SOLD[key] || 0) + state.qty;
+  async function loadStock() {
+    try {
+      const response = await fetch('/api/tickets/stock');
+      const data = await response.json();
+      if (response.ok && data.sold) Object.assign(SOLD, data.sold);
+    } catch (e) {}
     renderAllDays();
+  }
+
+  async function reserveTickets() {
+    const response = await fetch('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        day: state.day.key,
+        movieId: state.movie.id,
+        title: state.movie.title,
+        date: isoDate(state.day.date),
+        time: state.time,
+        qty: state.qty,
+        type: TIERS[state.tier].label,
+        total: TIERS[state.tier].price * state.qty
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not reserve seats');
+    SOLD[stockKey(state.day.key, state.movie.id)] = (SOLD[stockKey(state.day.key, state.movie.id)] || 0) + state.qty;
+    renderAllDays();
+    return data;
   }
 
   /* =========================================================
@@ -2974,12 +3008,18 @@
     const tier = TIERS[state.tier];
     const total = tier.price * state.qty;
 
-    state.code = genCode();
-
-    const payload =
-      `MULTIMEDIA-CLUB|MOV:${m.id}|DATE:${isoDate(state.day.date)}|` +
-      `TIME:${state.time}|QTY:${state.qty}|TYPE:${tier.label}|` +
-      `TOTAL:${total}|CODE:${state.code}`;
+    let ticketData;
+    try {
+      ticketData = await reserveTickets();
+    } catch (err) {
+      screenEl.textContent = 'FULL';
+      screenEl.classList.add('busy');
+      state.printing = false;
+      alert(err.message || 'Not enough seats left');
+      return;
+    }
+    state.code = ticketData.code;
+    const payload = location.origin + (ticketData.verify_url || ('/movie.html?ticket=' + state.code));
 
     try {
       state.matrix = buildMatrix(payload);
@@ -3001,8 +3041,6 @@
 
     ticket.style.transform = 'translateY(100%)';
     renderQR(0);
-
-    reserveTickets();
 
     printer.classList.add('printing');
     screenEl.textContent = 'PRINTING';
@@ -3073,11 +3111,30 @@
   $('statFilms').textContent = totalFilms;
 
   renderAllDays();
+  loadStock();
   buildBackground();
   renderQR(0);
   ticket.style.transform = 'translateY(100%)';
 
-  runIntro();
+  const scanned = new URLSearchParams(location.search).get('ticket');
+  if (scanned) {
+    document.getElementById('ticket-view').hidden = false;
+    fetch('/api/tickets/' + encodeURIComponent(scanned))
+      .then((res) => res.json())
+      .then((data) => {
+        const ticket = data.ticket;
+        if (!ticket) {
+          document.getElementById('scan-title').textContent = 'Ticket not found';
+          return;
+        }
+        document.getElementById('scan-title').textContent = ticket.title;
+        document.getElementById('scan-meta').textContent = ticket.show_date + ' · ' + ticket.show_time + ' · ' + ticket.qty + ' × ' + ticket.ticket_type;
+        document.getElementById('scan-code').textContent = ticket.code;
+      })
+      .catch(() => { document.getElementById('scan-title').textContent = 'Could not load ticket'; });
+  } else {
+    runIntro();
+  }
 
   window.addEventListener('load', () => {
     if (typeof qrcode !== 'function') {

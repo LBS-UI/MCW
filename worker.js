@@ -515,6 +515,37 @@ async function handleRequests(request, env) {
   await env.DB.prepare("INSERT OR REPLACE INTO club_requests (id, user_id, username, title, category, priority, description, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(body.id, body.userId, body.username, body.title, body.category, body.priority, body.description, body.status || "Pending", body.createdAt || new Date().toISOString()).run();
   return json(200, { ok: true });
 }
+async function ensureTicketTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS movie_tickets (code TEXT PRIMARY KEY, day_key TEXT NOT NULL, movie_id TEXT NOT NULL, title TEXT NOT NULL, show_date TEXT NOT NULL, show_time TEXT NOT NULL, qty INTEGER NOT NULL, ticket_type TEXT NOT NULL, total INTEGER NOT NULL, created_at TEXT NOT NULL)").run();
+}
+async function handleTickets(request, env, url) {
+  if (!env.DB) return json(503, { error: "D1 database is not bound" });
+  await ensureTicketTable(env);
+  if (url.pathname === "/api/tickets/stock") {
+    const rows = await env.DB.prepare("SELECT day_key, movie_id, SUM(qty) AS sold FROM movie_tickets GROUP BY day_key, movie_id").all();
+    const sold = {};
+    (rows.results || []).forEach(function (row) { sold[row.day_key + ":" + row.movie_id] = Number(row.sold) || 0; });
+    return json(200, { capacity: 30, sold: sold });
+  }
+  const code = url.pathname.replace("/api/tickets/", "");
+  if (request.method === "GET" && code && code !== "stock") {
+    const row = await env.DB.prepare("SELECT * FROM movie_tickets WHERE code = ?").bind(code).first();
+    if (!row) return json(404, { error: "Ticket not found" });
+    return json(200, { ticket: row });
+  }
+  if (request.method !== "POST") return json(405, { error: "Method not allowed" });
+  const body = await request.json().catch(function () { return {}; });
+  const day = String(body.day || "").slice(0, 20);
+  const movieId = String(body.movieId || "").slice(0, 20);
+  const qty = Math.max(1, Math.min(10, Number(body.qty) || 1));
+  if (!day || !movieId || !body.title) return json(400, { error: "Missing ticket details" });
+  const soldRow = await env.DB.prepare("SELECT SUM(qty) AS sold FROM movie_tickets WHERE day_key = ? AND movie_id = ?").bind(day, movieId).first();
+  const sold = Number(soldRow && soldRow.sold) || 0;
+  if (sold + qty > 30) return json(409, { error: "Not enough seats left" });
+  const ticketCode = "MMC-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+  await env.DB.prepare("INSERT INTO movie_tickets (code, day_key, movie_id, title, show_date, show_time, qty, ticket_type, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(ticketCode, day, movieId, String(body.title).slice(0, 120), String(body.date || ""), String(body.time || ""), qty, String(body.type || "Standard"), Number(body.total) || 0, new Date().toISOString()).run();
+  return json(200, { code: ticketCode, verify_url: "/movie.html?ticket=" + ticketCode });
+}
 async function handlePresence(request, env) {
   if (!env.DB) return json(503, { error: "D1 database is not bound" });
   try {
@@ -616,6 +647,7 @@ export default {
     if (url.pathname === "/api/accounts") return handleAccounts(request, env);
     if (url.pathname === "/api/requests") return handleRequests(request, env);
     if (url.pathname === "/api/presence") return handlePresence(request, env);
+    if (url.pathname.startsWith("/api/tickets")) return handleTickets(request, env, url);
     if (url.pathname.startsWith("/api/members")) return handleMembers(request, env, url);
     if (url.pathname.startsWith("/api/")) return json(request.method === "GET" ? 200 : 404, { error: "Unknown API route" });
     if (url.pathname.startsWith("/member/") && env.ASSETS) {

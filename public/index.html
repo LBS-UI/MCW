@@ -1920,7 +1920,12 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
         </div>
     </div>
 
-    <div id="welcome-swirl"></div>
+    <div id="movie-teleport" class="hidden fixed inset-0 z-[23000] flex items-center justify-center bg-black text-[#FFD43B]">
+        <div class="text-center">
+            <p class="text-sm tracking-[0.3em] uppercase mb-3">Entering the movie booth</p>
+            <div id="movie-teleport-count" class="text-8xl font-black">3</div>
+        </div>
+    </div>
     <div id="welcome-window" class="hidden fixed inset-0 z-[88] flex items-start justify-center bg-[#0a0803] p-4 pt-16">
         <div class="w-full max-w-lg text-center">
             <div class="welcome-stage">
@@ -3958,7 +3963,48 @@ body.light-mode .showcase-3d .contact-shadow { opacity: .4; }
             renderChat();
             window.scrollTo(0, y);
         }
-        function offerVerityTour() {
+        function offerMovieBooth() {
+            if (sessionStorage.getItem("mm_movie_choice")) return;
+            addVerityMessage("Do you wish to visit the movie booth or stay here on the website?", { speak: true });
+            const chatContainer = document.getElementById("chat-messages");
+            if (!chatContainer) return;
+            const replyDiv = document.createElement("div");
+            replyDiv.className = "flex gap-2 mt-2 verity-quick-replies";
+            replyDiv.innerHTML = '<button onclick="visitMovieBooth()" class="px-4 py-1.5 text-sm rounded-2xl bg-[#FFD700] text-[#0a0803] font-medium">Visit movie booth</button><button onclick="stayOnWebsite()" class="px-4 py-1.5 text-sm rounded-2xl border border-white/30">Stay here</button>';
+            chatContainer.appendChild(replyDiv);
+            showVerityChat();
+        }
+        window.stayOnWebsite = function () {
+            sessionStorage.setItem("mm_movie_choice", "stay");
+            addVerityMessage("Okay, we will stay here. Ask me anything.");
+            const buttons = document.querySelectorAll(".verity-quick-replies");
+            buttons.forEach(function (node) { node.remove(); });
+        };
+        window.visitMovieBooth = function () {
+            sessionStorage.setItem("mm_movie_choice", "booth");
+            const overlay = document.getElementById("movie-teleport");
+            const number = document.getElementById("movie-teleport-count");
+            if (!overlay || !number) { window.location.href = "movie.html"; return; }
+            overlay.classList.remove("hidden");
+            overlay.classList.add("flex");
+            let left = 3;
+            number.textContent = String(left);
+            const timer = setInterval(function () {
+                left -= 1;
+                if (left <= 0) {
+                    clearInterval(timer);
+                    window.location.href = "movie.html";
+                    return;
+                }
+                number.textContent = String(left);
+            }, 1000);
+        };
+        window.addEventListener("message", function (event) {
+            if (event.data && event.data.type === "mmc-intro-done") setTimeout(offerMovieBooth, 700);
+        });
+        setTimeout(function () {
+            if (!document.getElementById("mmc-intro-overlay")) offerMovieBooth();
+        }, 4200);
             if (!verityGreetingAdded) {
                 verityGreetingAdded = true;
                 addVerityMessage("Want a tour of the multimedia club?", { speak: true });

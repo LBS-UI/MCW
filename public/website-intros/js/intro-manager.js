@@ -1,7 +1,7 @@
 (function () {
   var SCENES = {
     morning: "/Website-intro's/FutureIntro.html",
-    scroll: "/Website-intro's/ScrollIntro.html",
+    scroll: "/Website-intro's/NewIntro.html",
     lunch: "/Website-intro's/LunchIntro.html",
     loading: "/Website-intro's/LoadingIntro.html",
     studio: "/Website-intro's/NewIntro.html"

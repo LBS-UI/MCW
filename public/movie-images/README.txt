@@ -1,13 +1,17 @@
 Put movie poster images in this folder.
 
-File names used by the movie page:
-- 1101.jpg  Your Name
-- 1102.jpg  The Iron Giant
-- 1103.jpg  Spirited Away
-- 1104.jpg  The Wild Robot
-- 1205.jpg  Iron Garden
-- 1206.jpg  Static
-- 1207.jpg  Solar Drift
-- 1208.jpg  Velvet Alley
+Poster files:
+- poster 1.jpg
+- poster 2.jpg
+
+Movie files:
+- movie 1.jpg  Your Name
+- movie 2.jpg  The Iron Giant
+- movie 3.jpg  Spirited Away
+- movie 4.jpg  The Wild Robot
+- movie 5.jpg  Iron Garden
+- movie 6.jpg  Static
+- movie 7.jpg  Solar Drift
+- movie 8.jpg  Velvet Alley
 
 Use JPG. The page falls back to the emoji poster if a file is missing.

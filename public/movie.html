@@ -266,7 +266,6 @@
   }
   .bg-slide.on .bg-art { transform: scale(1.17); }
 
-  /* big placeholder label: "MOVIE 1" … "MOVIE 10" */
   .bg-art::after {
     content: attr(data-label);
     font-size: min(19vw, 19vh);
@@ -668,7 +667,7 @@
     flex-direction: column;
     width: 100%;
     max-width: 320px;
-    aspect-ratio: 210 / 297;          /* true A4 proportion */
+    aspect-ratio: 210 / 297;
     padding: 0;
     overflow: hidden;
     border-radius: 14px;
@@ -681,15 +680,8 @@
     box-shadow: 0 22px 44px -28px rgba(0,0,0,.95);
     transition: transform .22s ease, border-color .22s, box-shadow .22s;
   }
-  .poster-a4:focus-visible {
-    outline: 2px solid var(--yellow);
-    outline-offset: 3px;
-  }
-  .poster-a4:disabled {
-    cursor: not-allowed;
-    opacity: .55;
-    filter: grayscale(.6);
-  }
+  .poster-a4:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+  .poster-a4:disabled { cursor: not-allowed; opacity: .55; filter: grayscale(.6); }
 
   .a4-head {
     flex: 0 0 auto;
@@ -707,8 +699,6 @@
   }
   .a4-club { color: var(--yellow); white-space: nowrap; }
   .a4-date { color: var(--dim); white-space: nowrap; }
-
-  /* --- poster image (thumbnail) --- */
 
   .a4-image {
     position: relative;
@@ -736,8 +726,6 @@
     user-select: none;
     -webkit-user-drag: none;
   }
-
-  /* --- compact double-feature strip --- */
 
   .a4-films {
     flex: 0 0 auto;
@@ -992,8 +980,6 @@
     to   { opacity: 1; transform: none; }
   }
 
-  /* --- step 0: pick a movie --- */
-
   .pick-head { padding-right: 38px; margin-bottom: 18px; }
   .pick-head .m-day {
     font-size: 10px;
@@ -1040,8 +1026,6 @@
   .pick-text small { font-size: 11px; color: var(--dim); line-height: 1.35; }
   .pick-text .pick-seats { color: var(--yellow); font-weight: 800; }
   .pick-text .pick-seats.out { color: var(--dim); }
-
-  /* --- step 1 --- */
 
   .m-summary {
     display: flex;
@@ -1260,8 +1244,6 @@
     margin-top: 9px;
   }
   .btn.ghost:hover { color: var(--yellow); border-color: var(--border-2); }
-
-  /* --- step 2: pay at the counter --- */
 
   .step-title {
     margin: 0 0 6px;
@@ -1830,7 +1812,6 @@
 </head>
 <body>
 
-<!-- ================= CINEMA INTRO (countdown only) ================= -->
 <div class="cinema-intro" id="cinemaIntro">
   <div class="intro-beam" aria-hidden="true"></div>
 
@@ -1857,7 +1838,6 @@
 
 <noscript><style>.cinema-intro{display:none !important}</style></noscript>
 
-<!-- ================= BACKGROUND SLIDESHOW ================= -->
 <div class="bg-stage" id="bgStage" aria-hidden="true"></div>
 <div class="bg-scrim" aria-hidden="true"></div>
 
@@ -1912,7 +1892,6 @@
   <div class="page-body">
     <div class="page-inner">
 
-      <!-- ============ DAY 1: TWO A4 DOUBLE-FEATURE POSTERS ============ -->
       <section class="day-section" id="day-dec10" data-day="dec10">
         <div class="day-head">
           <h2>December 10 <span class="day-pill">Day 1</span></h2>
@@ -1921,7 +1900,6 @@
         <div class="movie-grid poster-grid" id="grid-dec10"></div>
       </section>
 
-      <!-- ============ DAY 2: SINGLE MOVIE CARDS ============ -->
       <section class="day-section" id="day-dec11" data-day="dec11">
         <div class="day-head">
           <h2>December 11 <span class="day-pill">Day 2</span></h2>
@@ -1934,12 +1912,10 @@
   </div>
 </main>
 
-<!-- ================= BOOKING MODAL ================= -->
 <div class="overlay" id="overlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-label="Book tickets">
     <button class="close" id="closeBtn" aria-label="Close">✕</button>
 
-    <!-- STEP 0: pick a movie from the poster -->
     <section class="step" data-step="0">
       <div class="pick-head">
         <div class="m-day" id="pickDay">December 10</div>
@@ -1950,7 +1926,6 @@
       <button class="btn ghost" id="pickCancel">← Back to posters</button>
     </section>
 
-    <!-- STEP 1: details -->
     <section class="step is-active" data-step="1">
       <div class="m-summary">
         <div class="m-poster" id="sumPoster">🎬</div>
@@ -2001,7 +1976,6 @@
       <button class="btn ghost" id="changeMovie" hidden>← Choose a different movie</button>
     </section>
 
-    <!-- STEP 2: pay at the counter -->
     <section class="step" data-step="2">
       <h2 class="step-title">Pay at the counter</h2>
       <p class="step-sub">Amount to pay at the booth: <b id="payTotal">₱30</b></p>
@@ -2026,7 +2000,6 @@
   </div>
 </div>
 
-<!-- ================= PRINTER STAGE ================= -->
 <div class="stage" id="stage" hidden>
   <button class="mute" id="muteBtn" aria-label="Toggle sound" title="Toggle sound">🔊</button>
 
@@ -2074,7 +2047,6 @@
     <p class="stage-hint" id="stageHint">Printing your QR ticket…</p>
   </div>
 
-  <!-- ============ SCREENSHOT NOTICE ============ -->
   <div class="shot-notice" id="shotNotice" hidden role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle">
     <div class="notice-card">
       <div class="notice-cam" aria-hidden="true">📸</div>
@@ -2097,7 +2069,6 @@
   </div>
 </div>
 
-<!-- QR encoder -->
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
   if (typeof qrcode === 'undefined') {
@@ -2133,15 +2104,29 @@
 
   const SHOWTIMES = ['11:00 AM', '1:30 PM', '4:00 PM', '7:00 PM'];
 
-  /* ---------------------------------------------------------
-     DAY 1 — TWO A4 posters, each holding TWO films
+  /* =========================================================
+     ⭐ HOW TO USE YOUR OWN POSTER IMAGES ⭐
 
-     ⭐ TO USE YOUR OWN POSTER IMAGES ⭐
-     Put the file path in the `img` field of each poster below.
-     Example:   img: 'images/poster1.jpg'
-     Leave it as '' to keep the built-in "Poster 1" placeholder.
-     Best results: a portrait image roughly 3:4 or A4-shaped.
-     --------------------------------------------------------- */
+     1) Create a folder called "images" next to this HTML file:
+
+          your-folder/
+          ├── index.html
+          └── images/
+              ├── poster 1.jpg
+              └── poster 2.jpg
+
+     2) In the DAYS array below, set each poster's `img` field
+        to the path of your image. Spaces are fine:
+
+            img: 'images/poster 1.jpg'
+            img: 'images/poster 2.jpg'
+
+     3) If a file is missing or misnamed, the card quietly falls
+        back to the built-in "Poster N" placeholder — nothing breaks.
+
+     For best results use a portrait image roughly 3:4 or A4-shaped
+     (e.g. 800 × 1130). Landscape images still work but get cropped.
+     ========================================================= */
   const DAYS = [
     {
       key: 'dec10',
@@ -2150,7 +2135,7 @@
       posters: [
         {
           id: 'p1',
-          img: '',                       // ← e.g. 'images/poster1.jpg'
+          img: 'images/poster 1.jpg',        // ← your first poster image
           movies: [
             { id: '1101', title: 'Your Name',      genre: 'Anime · Fantasy · Romance', rating: 'PG', runtime: '1h 46m', hue: 220, emoji: '🌠' },
             { id: '1102', title: 'The Iron Giant', genre: 'Animation · Sci-Fi',        rating: 'PG', runtime: '1h 26m', hue: 30,  emoji: '🤖' }
@@ -2158,7 +2143,7 @@
         },
         {
           id: 'p2',
-          img: '',                       // ← e.g. 'images/poster2.jpg'
+          img: 'images/poster 2.jpg',        // ← your second poster image
           movies: [
             { id: '1103', title: 'Spirited Away',  genre: 'Anime · Fantasy',        rating: 'PG', runtime: '2h 05m', hue: 350, emoji: '🐉' },
             { id: '1104', title: 'The Wild Robot', genre: 'Animation · Adventure',  rating: 'PG', runtime: '1h 42m', hue: 150, emoji: '🦆' }
@@ -2261,9 +2246,7 @@
   }
 
   /* =========================================================
-     POSTER IMAGE PLACEHOLDER
-     Builds an inline SVG thumbnail that reads "Poster 1" etc.
-     Swap it out by setting `img` on the poster data.
+     POSTER PLACEHOLDER (only used if the real image fails)
      ========================================================= */
 
   function escXml(s) {
@@ -2339,7 +2322,7 @@
   }
 
   /**
-   * A4 double-feature poster with an image placeholder.
+   * A4 double-feature poster with a real image thumbnail.
    * @param {object} day
    * @param {object} poster
    * @param {number} idx zero-based → label "Poster 1", "Poster 2"…
@@ -2363,9 +2346,11 @@
 
     const allOut = poster.movies.every((m) => remaining(day.key, m.id) <= 0);
 
-    // Use the user's image if provided, otherwise the built-in placeholder
+    // Real image if provided (spaces encoded), else built-in placeholder
     const customImg = (poster.img || '').trim();
-    const imgSrc = customImg || posterPlaceholderSVG(label, poster.movies[0].hue);
+    const fallback  = posterPlaceholderSVG(label, poster.movies[0].hue);
+    const imgSrc    = customImg ? encodeURI(customImg) : fallback;
+    const hasCustom = customImg ? '1' : '';
 
     return `
       <button class="poster-a4${allOut ? ' sold-out' : ''}"
@@ -2379,13 +2364,14 @@
           <span class="a4-date">${day.label}</span>
         </div>
 
-        <!-- POSTER THUMBNAIL — replace by setting the poster's \`img\` in the data -->
         <div class="a4-image">
           <img class="a4-img"
                src="${imgSrc}"
                alt="${label} thumbnail"
                loading="lazy"
-               draggable="false">
+               draggable="false"
+               data-custom="${hasCustom}"
+               data-fallback="${fallback}">
         </div>
 
         <div class="a4-films">${films}</div>
@@ -2421,6 +2407,28 @@
 
   function renderAllDays() {
     DAYS.forEach(renderDay);
+    wireImageFallbacks();
+  }
+
+  /**
+   * If a custom poster image is missing/broken, quietly swap in
+   * the built-in placeholder so the card never shows a broken icon.
+   */
+  function wireImageFallbacks() {
+    document.querySelectorAll('.a4-img[data-custom="1"]').forEach((img) => {
+      if (img.dataset.wired === '1') return;
+      img.dataset.wired = '1';
+
+      const swap = () => {
+        if (img.dataset.swapped === '1') return;
+        img.dataset.swapped = '1';
+        img.src = img.dataset.fallback;
+      };
+
+      img.addEventListener('error', swap);
+      // Handles the case where the browser already tried & failed
+      if (img.complete && img.naturalWidth === 0) swap();
+    });
   }
 
   /* =========================================================
@@ -2549,7 +2557,7 @@
   }
 
   /* =========================================================
-     CINEMA INTRO — countdown only, no curtains
+     CINEMA INTRO
      ========================================================= */
 
   const introEl   = $('cinemaIntro');
@@ -2584,21 +2592,17 @@
 
     document.body.classList.add('intro-open');
 
-    // projector light on
     introAt(140, () => introEl.classList.add('lights'));
 
-    // countdown leader: 3 → 2 → 1
     introAt(340,  () => { introEl.classList.add('count'); cdNum.textContent = '3'; });
     introAt(1090, () => { cdNum.textContent = '2'; });
     introAt(1840, () => { cdNum.textContent = '1'; });
 
-    // countdown fades out, title card fades in
     introAt(2560, () => {
       introEl.classList.add('title');
       introEl.classList.remove('count');
     });
 
-    // fade the whole intro away
     introAt(4500, endIntro);
   }
 
@@ -2618,8 +2622,6 @@
       s.classList.toggle('is-active', Number(s.dataset.step) === n);
     });
   }
-
-  /* --- STEP 0: pick which film on the A4 poster --- */
 
   function openPosterPick(day, poster) {
     state.day = day;
@@ -2665,8 +2667,6 @@
   });
 
   $('pickCancel').addEventListener('click', closeBooking);
-
-  /* --- STEP 1: details --- */
 
   function openBooking(day, movie) {
     state.fromPoster = false;
@@ -2784,8 +2784,6 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !overlay.hidden) closeBooking();
   });
-
-  /* --- STEP 2: print ticket (pay at the counter) --- */
 
   $('printNow').addEventListener('click', () => {
     overlay.hidden = true;
@@ -3101,7 +3099,6 @@
 
     state.printing = false;
 
-    // Pop the screenshot notice
     showShotNotice();
   }
 

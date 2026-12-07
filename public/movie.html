@@ -701,7 +701,9 @@
   .a4-club { color: var(--yellow); white-space: nowrap; }
   .a4-date { color: var(--dim); white-space: nowrap; }
 
-  .a4-films { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .a4-films { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .a4-poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+  .a4-pane { background: linear-gradient(180deg, rgba(5,5,5,.15), rgba(5,5,5,.55)); }
 
   .a4-pane {
     position: relative;
@@ -2317,7 +2319,7 @@
 
     const allOut = poster.movies.every((m) => remaining(day.key, m.id) <= 0);
     const label = poster.movies.map((m) => m.title).join(' and ');
-    const posterImage = 'movie-images/poster ' + posterNo + '.jpg';
+    const posterImage = encodeURI('movie-images/poster ' + posterNo + '.jpg');
 
     return `
       <button class="poster-a4${allOut ? ' sold-out' : ''}"
@@ -2330,7 +2332,10 @@
           <span class="a4-club">Poster ${posterNo}</span>
           <span class="a4-date">${day.label}</span>
         </div>
-        <div class="a4-films" style="background-image:url('${posterImage}');background-size:cover;background-position:center">${panes}</div>
+        <div class="a4-films">
+          <img class="a4-poster-img" src="${posterImage}" alt="Poster ${posterNo}">
+          ${panes}
+        </div>
         <div class="a4-foot">
           <span>${allOut ? 'Both films sold out' : 'Tap to choose a movie'}</span>
           ${allOut ? '' : '<span class="a4-arrow">→</span>'}

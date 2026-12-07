@@ -9,17 +9,17 @@
   *, *::before, *::after { box-sizing: border-box; }
 
   :root{
-    --bg:        #050505;
-    --panel:     #171717;
-    --border:    rgba(255, 215, 0, 0.32);
-    --border-2:  rgba(255, 215, 0, 0.5);
-    --text:      #FFFFFF;
-    --muted:     #C8C8C8;
-    --dim:       #C8C8C8;
+    --bg:        #0a0a07;
+    --panel:     #14130d;
+    --border:    #2c2a1f;
+    --border-2:  #413d2b;
+    --text:      #f6f3e6;
+    --muted:     #b3ad97;
+    --dim:       #7c7663;
 
-    --yellow:    #FFD700;
-    --yellow-2:  #FFE600;
-    --yellow-3:  #FFF3A0;
+    --yellow:    #ffd400;
+    --yellow-2:  #ffb800;
+    --yellow-3:  #ffe873;
 
     --head-h:    72px;
 
@@ -36,7 +36,7 @@
 
   body {
     margin: 0;
-    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--text);
     background:
       radial-gradient(1000px 640px at 50% -12%, rgba(255,212,0,.08) 0%, rgba(255,212,0,0) 66%),
@@ -266,7 +266,6 @@
   }
   .bg-slide.on .bg-art { transform: scale(1.17); }
 
-  /* big placeholder label: "MOVIE 1" … "MOVIE 10" */
   .bg-art::after {
     content: attr(data-label);
     font-size: min(19vw, 19vh);
@@ -693,7 +692,7 @@
     padding: 9px 11px;
     border-bottom: 1px solid rgba(255,212,0,.18);
     background: rgba(255,212,0,.05);
-    font-size: clamp(6.6px, 1.9vw, 8.4px);
+    font-size: clamp(7px, 2vw, 8.6px);
     font-weight: 900;
     letter-spacing: .13em;
     text-transform: uppercase;
@@ -701,87 +700,80 @@
   .a4-club { color: var(--yellow); white-space: nowrap; }
   .a4-date { color: var(--dim); white-space: nowrap; }
 
-  .a4-films { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-  .a4-poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-  .a4-pane { background: linear-gradient(180deg, rgba(5,5,5,.15), rgba(5,5,5,.55)); }
-
-  .a4-pane {
+  .a4-image {
     position: relative;
-    flex: 1 1 50%;
+    flex: 1 1 auto;
     min-height: 0;
+    overflow: hidden;
+    background: linear-gradient(135deg, #221f14, #0d0c08);
+  }
+  .a4-image::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg,
+      rgba(255,255,255,.06) 0%,
+      rgba(255,255,255,0) 26%,
+      rgba(0,0,0,0) 66%,
+      rgba(0,0,0,.4) 100%);
+  }
+  .a4-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .a4-films {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px 7px;
+    border-top: 1px solid rgba(255,255,255,.08);
+    background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.58));
+  }
+  .a4-film {
     display: flex;
     align-items: center;
-    padding: 9px 11px;
-    overflow: hidden;
-    border-bottom: 1px solid rgba(255,255,255,.07);
-    background:
-      radial-gradient(135% 105% at 100% 0%,
-        hsl(var(--hue) 62% 40% / .62), transparent 62%),
-      linear-gradient(120deg, hsl(var(--hue) 34% 14%), #0d0c08 92%);
-  }
-  .a4-pane:last-child { border-bottom: 0; }
-
-  .a4-pane-info { position: relative; z-index: 2; min-width: 0; padding-right: 34px; }
-
-  .a4-pane-info h4 {
-    margin: 0 0 3px;
-    font-size: clamp(12px, 3.2vw, 14.5px);
-    font-weight: 900;
-    letter-spacing: -.018em;
-    line-height: 1.12;
+    gap: 7px;
+    min-width: 0;
+    font-size: clamp(9.5px, 2.6vw, 11px);
+    font-weight: 800;
+    letter-spacing: -.01em;
+    line-height: 1.25;
     color: #fff;
-    text-shadow: 0 2px 12px rgba(0,0,0,.75);
+  }
+  .a4-film-dot {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: hsl(var(--hue), 62%, 52%);
+    box-shadow: 0 0 8px hsl(var(--hue), 62%, 52%);
+  }
+  .a4-film-title {
+    flex: 1 1 auto;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    text-shadow: 0 1px 6px rgba(0,0,0,.7);
   }
-  .a4-pane-info p {
-    margin: 0 0 5px;
-    font-size: clamp(7.5px, 2.1vw, 9px);
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: rgba(246,243,230,.6);
+  .a4-film-seats {
+    flex: 0 0 auto;
+    font-size: clamp(8px, 2.1vw, 9px);
+    font-weight: 900;
+    letter-spacing: .04em;
+    color: var(--yellow);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
-  .a4-left {
-    display: inline-block;
-    font-size: clamp(7.5px, 2.1vw, 9px);
-    font-weight: 900;
-    letter-spacing: .07em;
-    color: var(--yellow);
-  }
-  .a4-left.low { color: #ff8a5c; }
-  .a4-left.out { color: var(--dim); }
-
-  .a4-emoji {
-    position: absolute;
-    right: 6px;
-    bottom: 2px;
-    z-index: 1;
-    font-size: clamp(26px, 7.4vw, 42px);
-    line-height: 1;
-    opacity: .5;
-    filter: drop-shadow(0 8px 16px rgba(0,0,0,.7));
-  }
-  .a4-rating {
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    z-index: 2;
-    padding: 2px 5px;
-    border-radius: 4px;
-    background: rgba(0,0,0,.55);
-    border: 1px solid rgba(255,212,0,.34);
-    color: var(--yellow);
-    font-size: clamp(6.4px, 1.7vw, 7.6px);
-    font-weight: 900;
-    letter-spacing: .07em;
-  }
-  .a4-pane.is-out .a4-pane-info h4 { color: rgba(255,255,255,.5); }
-  .a4-pane.is-out .a4-emoji { opacity: .2; }
+  .a4-film-seats.out { color: var(--dim); }
+  .a4-film.is-out .a4-film-title { color: rgba(255,255,255,.42); }
+  .a4-film.is-out .a4-film-dot { background: #3a3526; box-shadow: none; }
 
   .a4-foot {
     flex: 0 0 auto;
@@ -855,8 +847,11 @@
     inset: 0;
     background: linear-gradient(180deg, transparent 48%, rgba(0,0,0,.62));
   }
-  .poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-  .poster-title { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2; font-weight: 800; font-size: 12px; color: #fff; text-shadow: 0 2px 10px #000; }
+  .poster-emoji {
+    font-size: clamp(34px, 9vw, 58px);
+    filter: drop-shadow(0 12px 24px rgba(0,0,0,.65));
+    z-index: 1;
+  }
 
   .badge {
     position: absolute;
@@ -985,8 +980,6 @@
     to   { opacity: 1; transform: none; }
   }
 
-  /* --- step 0: pick a movie --- */
-
   .pick-head { padding-right: 38px; margin-bottom: 18px; }
   .pick-head .m-day {
     font-size: 10px;
@@ -1033,8 +1026,6 @@
   .pick-text small { font-size: 11px; color: var(--dim); line-height: 1.35; }
   .pick-text .pick-seats { color: var(--yellow); font-weight: 800; }
   .pick-text .pick-seats.out { color: var(--dim); }
-
-  /* --- step 1 --- */
 
   .m-summary {
     display: flex;
@@ -1253,8 +1244,6 @@
     margin-top: 9px;
   }
   .btn.ghost:hover { color: var(--yellow); border-color: var(--border-2); }
-
-  /* --- step 2: pay at the counter --- */
 
   .step-title {
     margin: 0 0 6px;
@@ -1832,7 +1821,6 @@
   </div>
 </div>
 
-<!-- ================= CINEMA INTRO (countdown only) ================= -->
 <div class="cinema-intro" id="cinemaIntro">
   <div class="intro-beam" aria-hidden="true"></div>
 
@@ -1859,7 +1847,6 @@
 
 <noscript><style>.cinema-intro{display:none !important}</style></noscript>
 
-<!-- ================= BACKGROUND SLIDESHOW ================= -->
 <div class="bg-stage" id="bgStage" aria-hidden="true"></div>
 <div class="bg-scrim" aria-hidden="true"></div>
 
@@ -1914,7 +1901,6 @@
   <div class="page-body">
     <div class="page-inner">
 
-      <!-- ============ DAY 1: TWO A4 DOUBLE-FEATURE POSTERS ============ -->
       <section class="day-section" id="day-dec10" data-day="dec10">
         <div class="day-head">
           <h2>December 10 <span class="day-pill">Day 1</span></h2>
@@ -1923,7 +1909,6 @@
         <div class="movie-grid poster-grid" id="grid-dec10"></div>
       </section>
 
-      <!-- ============ DAY 2: SINGLE MOVIE CARDS ============ -->
       <section class="day-section" id="day-dec11" data-day="dec11">
         <div class="day-head">
           <h2>December 11 <span class="day-pill">Day 2</span></h2>
@@ -1936,12 +1921,10 @@
   </div>
 </main>
 
-<!-- ================= BOOKING MODAL ================= -->
 <div class="overlay" id="overlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-label="Book tickets">
     <button class="close" id="closeBtn" aria-label="Close">✕</button>
 
-    <!-- STEP 0: pick a movie from the poster -->
     <section class="step" data-step="0">
       <div class="pick-head">
         <div class="m-day" id="pickDay">December 10</div>
@@ -1952,7 +1935,6 @@
       <button class="btn ghost" id="pickCancel">← Back to posters</button>
     </section>
 
-    <!-- STEP 1: details -->
     <section class="step is-active" data-step="1">
       <div class="m-summary">
         <div class="m-poster" id="sumPoster">🎬</div>
@@ -2003,7 +1985,6 @@
       <button class="btn ghost" id="changeMovie" hidden>← Choose a different movie</button>
     </section>
 
-    <!-- STEP 2: pay at the counter -->
     <section class="step" data-step="2">
       <h2 class="step-title">Pay at the counter</h2>
       <p class="step-sub">Amount to pay at the booth: <b id="payTotal">₱30</b></p>
@@ -2028,7 +2009,6 @@
   </div>
 </div>
 
-<!-- ================= PRINTER STAGE ================= -->
 <div class="stage" id="stage" hidden>
   <button class="mute" id="muteBtn" aria-label="Toggle sound" title="Toggle sound">🔊</button>
 
@@ -2076,7 +2056,6 @@
     <p class="stage-hint" id="stageHint">Printing your QR ticket…</p>
   </div>
 
-  <!-- ============ SCREENSHOT NOTICE ============ -->
   <div class="shot-notice" id="shotNotice" hidden role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle">
     <div class="notice-card">
       <div class="notice-cam" aria-hidden="true">📸</div>
@@ -2099,7 +2078,6 @@
   </div>
 </div>
 
-<!-- QR encoder -->
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
   if (typeof qrcode === 'undefined') {
@@ -2135,9 +2113,29 @@
 
   const SHOWTIMES = ['11:00 AM', '1:30 PM', '4:00 PM', '7:00 PM'];
 
-  /* ---------------------------------------------------------
-     DAY 1 — TWO A4 posters, each holding TWO films
-     --------------------------------------------------------- */
+  /* =========================================================
+     ⭐ HOW TO USE YOUR OWN POSTER IMAGES ⭐
+
+     1) Create a folder called "images" next to this HTML file:
+
+          your-folder/
+          ├── index.html
+          └── images/
+              ├── poster 1.jpg
+              └── poster 2.jpg
+
+     2) In the DAYS array below, set each poster's `img` field
+        to the path of your image. Spaces are fine:
+
+            img: 'movie-images/poster 1.jpg'
+            img: 'movie-images/poster 2.jpg'
+
+     3) If a file is missing or misnamed, the card quietly falls
+        back to the built-in "Poster N" placeholder — nothing breaks.
+
+     For best results use a portrait image roughly 3:4 or A4-shaped
+     (e.g. 800 × 1130). Landscape images still work but get cropped.
+     ========================================================= */
   const DAYS = [
     {
       key: 'dec10',
@@ -2146,16 +2144,18 @@
       posters: [
         {
           id: 'p1',
+          img: 'movie-images/poster 1.jpg',        // ← your first poster image
           movies: [
-            { id: '1101', title: 'Your Name',      genre: 'Anime · Fantasy · Romance', rating: 'PG', runtime: '1h 46m', hue: 220, emoji: '🌠', image: 'movie-images/movie 1.jpg' },
-            { id: '1102', title: 'The Iron Giant', genre: 'Animation · Sci-Fi',        rating: 'PG', runtime: '1h 26m', hue: 30,  emoji: '🤖', image: 'movie-images/movie 2.jpg' }
+            { id: '1101', title: 'Your Name',      genre: 'Anime · Fantasy · Romance', rating: 'PG', runtime: '1h 46m', hue: 220, emoji: '🌠' },
+            { id: '1102', title: 'The Iron Giant', genre: 'Animation · Sci-Fi',        rating: 'PG', runtime: '1h 26m', hue: 30,  emoji: '🤖' }
           ]
         },
         {
           id: 'p2',
+          img: 'movie-images/poster 2.jpg',        // ← your second poster image
           movies: [
-            { id: '1103', title: 'Spirited Away',  genre: 'Anime · Fantasy',        rating: 'PG', runtime: '2h 05m', hue: 350, emoji: '🐉', image: 'movie-images/movie 3.jpg' },
-            { id: '1104', title: 'The Wild Robot', genre: 'Animation · Adventure',  rating: 'PG', runtime: '1h 42m', hue: 150, emoji: '🦆', image: 'movie-images/movie 4.jpg' }
+            { id: '1103', title: 'Spirited Away',  genre: 'Anime · Fantasy',        rating: 'PG', runtime: '2h 05m', hue: 350, emoji: '🐉' },
+            { id: '1104', title: 'The Wild Robot', genre: 'Animation · Adventure',  rating: 'PG', runtime: '1h 42m', hue: 150, emoji: '🦆' }
           ]
         }
       ]
@@ -2165,10 +2165,10 @@
       label: 'December 11',
       date: new Date(YEAR, 11, 11),
       movies: [
-        { id: '1205', title: 'Iron Garden',   genre: 'Fantasy · Adventure', rating: 'PG',    runtime: '2h 20m', hue: 140, emoji: '🌿', image: 'movie-images/movie 5.jpg' },
-        { id: '1206', title: 'Static',        genre: 'Horror',              rating: 'R',     runtime: '1h 39m', hue: 0,   emoji: '📺', image: 'movie-images/movie 6.jpg' },
-        { id: '1207', title: 'Solar Drift',   genre: 'Sci-Fi',              rating: 'PG-13', runtime: '1h 52m', hue: 45,  emoji: '☀️', image: 'movie-images/movie 7.jpg' },
-        { id: '1208', title: 'Velvet Alley',  genre: 'Crime · Drama',       rating: 'R',     runtime: '2h 08m', hue: 285, emoji: '🎷', image: 'movie-images/movie 8.jpg' }
+        { id: '1205', title: 'Iron Garden',   genre: 'Fantasy · Adventure', rating: 'PG',    runtime: '2h 20m', hue: 140, emoji: '🌿' },
+        { id: '1206', title: 'Static',        genre: 'Horror',              rating: 'R',     runtime: '1h 39m', hue: 0,   emoji: '📺' },
+        { id: '1207', title: 'Solar Drift',   genre: 'Sci-Fi',              rating: 'PG-13', runtime: '1h 52m', hue: 45,  emoji: '☀️' },
+        { id: '1208', title: 'Velvet Alley',  genre: 'Crime · Drama',       rating: 'R',     runtime: '2h 08m', hue: 285, emoji: '🎷' }
       ]
     }
   ];
@@ -2255,6 +2255,49 @@
   }
 
   /* =========================================================
+     POSTER PLACEHOLDER (only used if the real image fails)
+     ========================================================= */
+
+  function escXml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function posterPlaceholderSVG(label, hue) {
+    const safe = escXml(label);
+    const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="560" viewBox="0 0 420 560">
+  <defs>
+    <linearGradient id="pg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(${hue}, 55%, 21%)"/>
+      <stop offset="1" stop-color="hsl(${hue}, 50%, 7%)"/>
+    </linearGradient>
+  </defs>
+  <rect width="420" height="560" fill="url(#pg)"/>
+  <rect x="20" y="20" width="380" height="520" rx="16"
+        fill="none" stroke="rgba(255,212,0,.34)" stroke-width="3" stroke-dasharray="14 12"/>
+  <g fill="none" stroke="rgba(255,212,0,.55)" stroke-width="5"
+     stroke-linejoin="round" stroke-linecap="round">
+    <rect x="150" y="186" width="120" height="96" rx="10"/>
+    <circle cx="182" cy="216" r="10" fill="rgba(255,212,0,.55)" stroke="none"/>
+    <path d="M160 266 L196 230 L216 252 L232 236 L262 266 Z"/>
+  </g>
+  <text x="210" y="338" text-anchor="middle"
+        font-family="ui-sans-serif, system-ui, sans-serif"
+        font-weight="900" font-size="42" fill="#ffd400">${safe}</text>
+  <text x="210" y="376" text-anchor="middle"
+        font-family="ui-sans-serif, system-ui, sans-serif"
+        font-weight="800" font-size="15"
+        letter-spacing="5" fill="rgba(255,255,255,.45)">THUMBNAIL</text>
+</svg>`.trim();
+
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  /* =========================================================
      DAY GRIDS
      ========================================================= */
 
@@ -2273,9 +2316,7 @@
         <div class="poster">
           <span class="badge">${m.rating}</span>
           ${soldOut ? '<span class="soldout-badge">SOLD OUT</span>' : ''}
-          <img class="poster-img" src="${encodeURI(m.image || '')}" alt="" onerror="this.remove()">
           <span class="poster-emoji">${m.emoji}</span>
-          <span class="poster-title">${m.title}</span>
         </div>
         <div class="card-info">
           <h3>${m.title}</h3>
@@ -2290,36 +2331,35 @@
   }
 
   /**
-   * A4 double-feature poster.
-   * @param {number} idx zero-based poster index → label "Poster 1", "Poster 2"…
+   * A4 double-feature poster with a real image thumbnail.
+   * @param {object} day
+   * @param {object} poster
+   * @param {number} idx zero-based → label "Poster 1", "Poster 2"…
    */
   function renderPosterCard(day, poster, idx) {
     const posterNo = idx + 1;
+    const label = 'Poster ' + posterNo;
 
-    const panes = poster.movies.map((m) => {
+    const films = poster.movies.map((m) => {
       const left = remaining(day.key, m.id);
       const out = left <= 0;
-      const low = !out && left <= 5;
 
       return `
-        <div class="a4-pane${out ? ' is-out' : ''}" style="--hue:${m.hue}">
-          <img class="poster-img" src="${encodeURI(m.image || '')}" alt="" onerror="this.remove()">
-          <div class="a4-pane-info">
-            <h4>${m.title}</h4>
-            <p>${m.genre}</p>
-            <span class="a4-left${out ? ' out' : (low ? ' low' : '')}">
-              ${out ? 'Sold out' : left + ' seats left'}
-            </span>
-          </div>
-          <span class="a4-rating">${m.rating}</span>
-          <span class="a4-emoji">${m.emoji}</span>
+        <div class="a4-film${out ? ' is-out' : ''}" style="--hue:${m.hue}">
+          <span class="a4-film-dot" aria-hidden="true"></span>
+          <span class="a4-film-title">${m.title}</span>
+          <span class="a4-film-seats${out ? ' out' : ''}">${out ? 'Sold out' : left + ' left'}</span>
         </div>
       `;
     }).join('');
 
     const allOut = poster.movies.every((m) => remaining(day.key, m.id) <= 0);
-    const label = poster.movies.map((m) => m.title).join(' and ');
-    const posterImage = encodeURI('movie-images/poster ' + posterNo + '.jpg');
+
+    // Real image if provided (spaces encoded), else built-in placeholder
+    const customImg = (poster.img || '').trim();
+    const fallback  = posterPlaceholderSVG(label, poster.movies[0].hue);
+    const imgSrc    = customImg ? encodeURI(customImg) : fallback;
+    const hasCustom = customImg ? '1' : '';
 
     return `
       <button class="poster-a4${allOut ? ' sold-out' : ''}"
@@ -2327,15 +2367,24 @@
               data-day="${day.key}"
               data-poster="${poster.id}"
               ${allOut ? 'disabled aria-disabled="true"' : ''}
-              aria-label="Poster ${posterNo}: ${label}. Tap to choose a movie.">
+              aria-label="${label} — double feature. Tap to choose a movie.">
         <div class="a4-head">
-          <span class="a4-club">Poster ${posterNo}</span>
+          <span class="a4-club">${label}</span>
           <span class="a4-date">${day.label}</span>
         </div>
-        <div class="a4-films">
-          <img class="a4-poster-img" src="${posterImage}" alt="Poster ${posterNo}">
-          ${panes}
+
+        <div class="a4-image">
+          <img class="a4-img"
+               src="${imgSrc}"
+               alt="${label} thumbnail"
+               loading="lazy"
+               draggable="false"
+               data-custom="${hasCustom}"
+               data-fallback="${fallback}">
         </div>
+
+        <div class="a4-films">${films}</div>
+
         <div class="a4-foot">
           <span>${allOut ? 'Both films sold out' : 'Tap to choose a movie'}</span>
           ${allOut ? '' : '<span class="a4-arrow">→</span>'}
@@ -2367,6 +2416,28 @@
 
   function renderAllDays() {
     DAYS.forEach(renderDay);
+    wireImageFallbacks();
+  }
+
+  /**
+   * If a custom poster image is missing/broken, quietly swap in
+   * the built-in placeholder so the card never shows a broken icon.
+   */
+  function wireImageFallbacks() {
+    document.querySelectorAll('.a4-img[data-custom="1"]').forEach((img) => {
+      if (img.dataset.wired === '1') return;
+      img.dataset.wired = '1';
+
+      const swap = () => {
+        if (img.dataset.swapped === '1') return;
+        img.dataset.swapped = '1';
+        img.src = img.dataset.fallback;
+      };
+
+      img.addEventListener('error', swap);
+      // Handles the case where the browser already tried & failed
+      if (img.complete && img.naturalWidth === 0) swap();
+    });
   }
 
   /* =========================================================
@@ -2495,7 +2566,7 @@
   }
 
   /* =========================================================
-     CINEMA INTRO — countdown only, no curtains
+     CINEMA INTRO
      ========================================================= */
 
   const introEl   = $('cinemaIntro');
@@ -2530,21 +2601,17 @@
 
     document.body.classList.add('intro-open');
 
-    // projector light on
     introAt(140, () => introEl.classList.add('lights'));
 
-    // countdown leader: 3 → 2 → 1
     introAt(340,  () => { introEl.classList.add('count'); cdNum.textContent = '3'; });
     introAt(1090, () => { cdNum.textContent = '2'; });
     introAt(1840, () => { cdNum.textContent = '1'; });
 
-    // countdown fades out, title card fades in
     introAt(2560, () => {
       introEl.classList.add('title');
       introEl.classList.remove('count');
     });
 
-    // fade the whole intro away
     introAt(4500, endIntro);
   }
 
@@ -2564,8 +2631,6 @@
       s.classList.toggle('is-active', Number(s.dataset.step) === n);
     });
   }
-
-  /* --- STEP 0: pick which film on the A4 poster --- */
 
   function openPosterPick(day, poster) {
     state.day = day;
@@ -2611,8 +2676,6 @@
   });
 
   $('pickCancel').addEventListener('click', closeBooking);
-
-  /* --- STEP 1: details --- */
 
   function openBooking(day, movie) {
     state.fromPoster = false;
@@ -2730,8 +2793,6 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !overlay.hidden) closeBooking();
   });
-
-  /* --- STEP 2: print ticket (pay at the counter) --- */
 
   $('printNow').addEventListener('click', () => {
     overlay.hidden = true;
@@ -3076,7 +3137,6 @@
 
     state.printing = false;
 
-    // Pop the screenshot notice
     showShotNotice();
   }
 

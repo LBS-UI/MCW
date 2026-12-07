@@ -1,0 +1,3089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a07">
+<title>The Multimedia Club — Movie Booth Selections</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root{
+    --bg:        #0a0a07;
+    --panel:     #14130d;
+    --border:    #2c2a1f;
+    --border-2:  #413d2b;
+    --text:      #f6f3e6;
+    --muted:     #b3ad97;
+    --dim:       #7c7663;
+
+    --yellow:    #ffd400;
+    --yellow-2:  #ffb800;
+    --yellow-3:  #ffe873;
+
+    --head-h:    72px;
+
+    --ticket-w:  clamp(200px, 62vw, 288px);
+    --ticket-h:  calc(var(--ticket-w) * 1.45);
+    --printer-w: calc(var(--ticket-w) + clamp(70px, 22vw, 136px));
+    --printer-h: calc(var(--printer-w) * 0.448);
+  }
+
+  [hidden] { display: none !important; }
+
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1000px 640px at 50% -12%, rgba(255,212,0,.08) 0%, rgba(255,212,0,0) 66%),
+      var(--bg);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  body.intro-open { overflow: hidden; }
+
+  button, a { -webkit-tap-highlight-color: transparent; }
+  button { touch-action: manipulation; }
+
+  /* =========================================================
+     CINEMA INTRO  (countdown + title card, no curtains)
+     ========================================================= */
+
+  .cinema-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 600;
+    background: #000;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: opacity .8s ease;
+  }
+  .cinema-intro.finish { opacity: 0; pointer-events: none; }
+
+  .intro-beam {
+    position: absolute;
+    top: -14%;
+    left: 50%;
+    width: 150%;
+    height: 130%;
+    transform: translateX(-50%);
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .55s ease;
+    background: radial-gradient(48% 44% at 50% 0%,
+      rgba(255,244,200,.30) 0%,
+      rgba(255,222,130,.13) 34%,
+      rgba(255,212,0,0) 72%);
+    mix-blend-mode: screen;
+  }
+  .cinema-intro.lights .intro-beam {
+    opacity: 1;
+    animation: beamFlicker 2.6s ease-in-out infinite;
+  }
+  @keyframes beamFlicker {
+    0%, 100% { opacity: .92; }
+    47%      { opacity: 1; }
+    49%      { opacity: .78; }
+    51%      { opacity: .97; }
+  }
+
+  .intro-stage {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+  }
+
+  .countdown {
+    position: absolute;
+    width: min(56vw, 300px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    transform: scale(.86);
+    transition: opacity .45s ease, transform .5s cubic-bezier(.2,.8,.3,1.25);
+  }
+  .cinema-intro.count .countdown { opacity: 1; transform: scale(1); }
+  .cinema-intro.title .countdown { opacity: 0; transform: scale(1.14); }
+
+  .cd-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: clamp(2px, .5vw, 4px) solid rgba(255,255,255,.40);
+    box-shadow: 0 0 34px rgba(255,255,255,.12),
+                inset 0 0 34px rgba(255,255,255,.06);
+  }
+  .cd-h, .cd-v { position: absolute; background: rgba(255,255,255,.32); }
+  .cd-h { left: 0; right: 0; top: 50%; height: 1px; }
+  .cd-v { top: 0; bottom: 0; left: 50%; width: 1px; }
+
+  .cd-sweep {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg,
+      rgba(255,212,0,.55) 0deg, rgba(255,212,0,.14) 58deg,
+      rgba(255,212,0,0) 92deg, rgba(255,212,0,0) 360deg);
+    -webkit-mask: radial-gradient(circle at 50% 50%, #000 0 60%, transparent 61%);
+    mask: radial-gradient(circle at 50% 50%, #000 0 60%, transparent 61%);
+    animation: cdSweep .75s linear infinite;
+  }
+  @keyframes cdSweep { to { transform: rotate(360deg); } }
+
+  .cd-num {
+    position: relative;
+    z-index: 2;
+    font-size: clamp(72px, 23vw, 152px);
+    font-weight: 900;
+    letter-spacing: -.05em;
+    line-height: 1;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 46px rgba(255,212,0,.55), 0 10px 34px rgba(0,0,0,.85);
+  }
+
+  .intro-title {
+    position: absolute;
+    width: 100%;
+    max-width: 760px;
+    padding: 0 24px;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity .75s ease, transform .75s cubic-bezier(.2,.8,.3,1);
+  }
+  .cinema-intro.title .intro-title { opacity: 1; transform: none; }
+
+  .intro-eyebrow {
+    margin: 0 0 16px;
+    font-size: clamp(9px, 1.6vw, 11px);
+    font-weight: 900;
+    letter-spacing: .34em;
+    text-transform: uppercase;
+    color: rgba(255,212,0,.88);
+    text-indent: .34em;
+  }
+  .intro-title h1 {
+    margin: 0 0 14px;
+    font-size: clamp(30px, 6.8vw, 64px);
+    line-height: 1.02;
+    letter-spacing: -.035em;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 10px 48px rgba(0,0,0,.9), 0 0 64px rgba(255,212,0,.22);
+  }
+  .intro-title h1 em { font-style: normal; color: var(--yellow); }
+  .intro-sub {
+    margin: 0;
+    font-size: clamp(10.5px, 2vw, 13.5px);
+    font-weight: 800;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: rgba(246,243,230,.62);
+  }
+
+  .intro-grain {
+    position: absolute;
+    inset: -25%;
+    z-index: 4;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .7s ease;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.6'/></svg>");
+    background-size: 170px 170px;
+    mix-blend-mode: overlay;
+    animation: grainShift .48s steps(3) infinite;
+  }
+  .cinema-intro.lights .intro-grain { opacity: .2; }
+  @keyframes grainShift {
+    0%   { transform: translate(0, 0); }
+    33%  { transform: translate(-7px, 5px); }
+    66%  { transform: translate(6px, -6px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  .intro-skip {
+    position: absolute;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    z-index: 6;
+    padding: 12px 19px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,212,0,.42);
+    background: rgba(0,0,0,.45);
+    color: var(--yellow);
+    font: 800 11.5px/1 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .4s, background .2s, color .2s;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .cinema-intro.lights .intro-skip { opacity: 1; }
+  .intro-skip:hover { background: var(--yellow); color: #12110b; }
+
+  /* ================= BACKGROUND SLIDESHOW ================= */
+
+  .bg-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background: #07070a;
+    pointer-events: none;
+  }
+  .bg-slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 1.3s ease;
+  }
+  .bg-slide.on { opacity: 1; }
+
+  .bg-art {
+    position: absolute;
+    inset: -10%;
+    display: grid;
+    place-items: center;
+    transform: scale(1.04);
+    transition: transform 12s linear;
+    will-change: transform;
+  }
+  .bg-slide.on .bg-art { transform: scale(1.17); }
+
+  /* big placeholder label: "MOVIE 1" … "MOVIE 10" */
+  .bg-art::after {
+    content: attr(data-label);
+    font-size: min(19vw, 19vh);
+    font-weight: 900;
+    letter-spacing: -.045em;
+    line-height: 1;
+    color: #fff;
+    text-align: center;
+    white-space: nowrap;
+    text-transform: uppercase;
+    opacity: .10;
+  }
+
+  .bg-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      radial-gradient(130% 100% at 50% 0%, rgba(6,6,9,.34) 0%, rgba(6,6,9,.76) 58%, rgba(6,6,9,.92) 100%),
+      linear-gradient(180deg, rgba(6,6,9,.5) 0%, rgba(6,6,9,.66) 100%);
+  }
+
+  /* ================= HEADER ================= */
+
+  .site-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: var(--head-h);
+    padding: 12px clamp(16px, 5vw, 56px);
+    padding-top: max(12px, env(safe-area-inset-top));
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(10,10,7,.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    z-index: 30;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(150deg, var(--yellow-3), var(--yellow-2));
+    color: #12110b;
+    font-weight: 900;
+    font-size: 18px;
+    letter-spacing: -.04em;
+    box-shadow: 0 10px 24px -12px rgba(255,212,0,.9),
+                inset 0 1px 0 rgba(255,255,255,.55);
+  }
+
+  .brand-title {
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .19em;
+    text-transform: uppercase;
+    color: var(--text);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-sub {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--yellow);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .site-nav { display: flex; gap: 8px; flex: 0 0 auto; }
+  .site-nav a {
+    padding: 9px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+    transition: all .18s;
+  }
+  .site-nav a:hover { color: #111; background: var(--yellow); border-color: var(--yellow); }
+
+  /* ================= MAIN / HERO ================= */
+
+  main { position: relative; z-index: 2; }
+
+  .hero {
+    position: relative;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    min-height: calc(100vh - var(--head-h));
+    min-height: calc(100svh - var(--head-h));
+    display: flex;
+    flex-direction: column;
+    gap: clamp(20px, 4vh, 34px);
+    padding: clamp(26px, 7vh, 74px) clamp(16px, 5vw, 40px) clamp(18px, 3.5vh, 34px);
+  }
+
+  @keyframes riseIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .hero-copy > * { animation: riseIn .62s cubic-bezier(.2,.8,.3,1) both; }
+  .hero-copy > *:nth-child(1) { animation-delay: .04s; }
+  .hero-copy > *:nth-child(2) { animation-delay: .10s; }
+  .hero-copy > *:nth-child(3) { animation-delay: .16s; }
+  .hero-copy > *:nth-child(4) { animation-delay: .22s; }
+  .hero-copy > *:nth-child(5) { animation-delay: .28s; }
+
+  .hero-copy {
+    margin-block: auto;
+    width: 100%;
+    max-width: 660px;
+    min-width: 0;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-2);
+    background: rgba(255,212,0,.07);
+    color: var(--yellow);
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    backdrop-filter: blur(6px);
+  }
+
+  .hero-copy h1 {
+    margin: 0 0 14px;
+    font-size: clamp(30px, 5.4vw, 50px);
+    line-height: 1.03;
+    letter-spacing: -.032em;
+    font-weight: 900;
+    text-shadow: 0 4px 30px rgba(0,0,0,.6);
+  }
+  .hero-copy h1 em { font-style: normal; color: var(--yellow); }
+
+  .hero-copy p {
+    margin: 0;
+    color: var(--muted);
+    font-size: clamp(13.5px, 1.6vw, 15.5px);
+    max-width: 56ch;
+    line-height: 1.62;
+  }
+  .hero-copy p b { color: var(--yellow-3); font-weight: 800; }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: clamp(20px, 3.4vh, 28px);
+  }
+  .hero-btn {
+    width: auto;
+    margin-top: 0;
+    padding: 14px 20px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    font-size: 13.5px;
+    min-height: 46px;
+  }
+  .hero-btn.ghost { margin-top: 0; }
+
+  .hero-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: clamp(22px, 3.6vh, 30px) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hstat {
+    padding: 9px 13px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: rgba(12,12,9,.55);
+    backdrop-filter: blur(8px);
+  }
+  .hstat b {
+    display: block;
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: -.02em;
+    color: var(--yellow);
+    line-height: 1.15;
+  }
+  .hstat span {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .hero-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    width: 100%;
+    padding-top: 16px;
+    animation: riseIn .7s .34s cubic-bezier(.2,.8,.3,1) both;
+  }
+
+  .hero-caption {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,212,0,.28);
+    background: rgba(10,10,8,.6);
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hero-caption b {
+    color: var(--yellow);
+    font-size: 12px;
+    letter-spacing: .01em;
+    text-transform: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 40vw;
+  }
+  .hero-caption #bgDay { color: var(--dim); font-size: 10px; letter-spacing: .08em; }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--yellow);
+    box-shadow: 0 0 10px var(--yellow);
+    animation: livePulse 1.9s ease-in-out infinite;
+  }
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: .3; }
+  }
+
+  .dots {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .dot {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .dot::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.3);
+    transition: width .26s, background .2s, box-shadow .2s;
+  }
+  .dot:hover::before { background: rgba(255,255,255,.55); }
+  .dot.on::before {
+    width: 20px;
+    background: var(--yellow);
+    box-shadow: 0 0 12px rgba(255,212,0,.85);
+  }
+  .dot:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; border-radius: 6px; }
+
+  /* ================= PAGE BODY ================= */
+
+  .page-body {
+    position: relative;
+    background: linear-gradient(180deg,
+      rgba(9,9,7,0) 0%,
+      rgba(9,9,7,.55) 70px,
+      rgba(9,9,7,.86) 210px,
+      rgba(9,9,7,.94) 100%);
+  }
+
+  .page-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 26px clamp(16px, 5vw, 40px) calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .day-section {
+    scroll-margin-top: calc(var(--head-h) + 14px);
+    margin-bottom: clamp(40px, 6vw, 58px);
+  }
+  .day-section:last-child { margin-bottom: 0; }
+
+  .day-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 14px;
+    margin-bottom: clamp(16px, 2.6vw, 22px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .day-head h2 {
+    margin: 0;
+    font-size: clamp(19px, 2.6vw, 26px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    flex-wrap: wrap;
+  }
+
+  .day-pill {
+    padding: 4px 10px;
+    border-radius: 7px;
+    background: var(--yellow);
+    color: #12110b;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+
+  .day-meta {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: var(--dim);
+    line-height: 1.5;
+  }
+  .day-meta b { color: var(--muted); }
+
+  .movie-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr));
+    gap: clamp(11px, 2vw, 18px);
+  }
+
+  .movie-grid.poster-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: clamp(14px, 2.4vw, 22px);
+  }
+  .movie-grid.poster-grid .poster-a4 {
+    flex: 1 1 208px;
+    width: auto;
+    max-width: 320px;
+  }
+
+  /* ================= A4 DOUBLE-FEATURE POSTER ================= */
+
+  .poster-a4 {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 320px;
+    aspect-ratio: 210 / 297;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: linear-gradient(165deg, #1c1a12 0%, #100f0a 100%);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 22px 44px -28px rgba(0,0,0,.95);
+    transition: transform .22s ease, border-color .22s, box-shadow .22s;
+  }
+  .poster-a4:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+  .poster-a4:disabled { cursor: not-allowed; opacity: .55; filter: grayscale(.6); }
+
+  .a4-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 9px 11px;
+    border-bottom: 1px solid rgba(255,212,0,.18);
+    background: rgba(255,212,0,.05);
+    font-size: clamp(6.6px, 1.9vw, 8.4px);
+    font-weight: 900;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+  }
+  .a4-club { color: var(--yellow); white-space: nowrap; }
+  .a4-date { color: var(--dim); white-space: nowrap; }
+
+  .a4-films { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+
+  .a4-pane {
+    position: relative;
+    flex: 1 1 50%;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    padding: 9px 11px;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    background:
+      radial-gradient(135% 105% at 100% 0%,
+        hsl(var(--hue) 62% 40% / .62), transparent 62%),
+      linear-gradient(120deg, hsl(var(--hue) 34% 14%), #0d0c08 92%);
+  }
+  .a4-pane:last-child { border-bottom: 0; }
+
+  .a4-pane-info { position: relative; z-index: 2; min-width: 0; padding-right: 34px; }
+
+  .a4-pane-info h4 {
+    margin: 0 0 3px;
+    font-size: clamp(12px, 3.2vw, 14.5px);
+    font-weight: 900;
+    letter-spacing: -.018em;
+    line-height: 1.12;
+    color: #fff;
+    text-shadow: 0 2px 12px rgba(0,0,0,.75);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .a4-pane-info p {
+    margin: 0 0 5px;
+    font-size: clamp(7.5px, 2.1vw, 9px);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: rgba(246,243,230,.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .a4-left {
+    display: inline-block;
+    font-size: clamp(7.5px, 2.1vw, 9px);
+    font-weight: 900;
+    letter-spacing: .07em;
+    color: var(--yellow);
+  }
+  .a4-left.low { color: #ff8a5c; }
+  .a4-left.out { color: var(--dim); }
+
+  .a4-emoji {
+    position: absolute;
+    right: 6px;
+    bottom: 2px;
+    z-index: 1;
+    font-size: clamp(26px, 7.4vw, 42px);
+    line-height: 1;
+    opacity: .5;
+    filter: drop-shadow(0 8px 16px rgba(0,0,0,.7));
+  }
+  .a4-rating {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    z-index: 2;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(0,0,0,.55);
+    border: 1px solid rgba(255,212,0,.34);
+    color: var(--yellow);
+    font-size: clamp(6.4px, 1.7vw, 7.6px);
+    font-weight: 900;
+    letter-spacing: .07em;
+  }
+  .a4-pane.is-out .a4-pane-info h4 { color: rgba(255,255,255,.5); }
+  .a4-pane.is-out .a4-emoji { opacity: .2; }
+
+  .a4-foot {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    background: linear-gradient(180deg, rgba(255,212,0,.12), rgba(255,212,0,.03));
+    border-top: 1px solid rgba(255,212,0,.2);
+    font-size: clamp(7px, 2vw, 8.8px);
+    font-weight: 900;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--yellow);
+  }
+  .a4-arrow { font-size: 12px; }
+
+  @media (hover: hover) {
+    .poster-a4:hover:not(:disabled) {
+      transform: translateY(-6px) rotate(-.35deg);
+      border-color: var(--yellow);
+      box-shadow: 0 32px 60px -28px rgba(0,0,0,.98),
+                  0 0 0 1px rgba(255,212,0,.4);
+    }
+  }
+
+  /* ================= MOVIE CARD (Day 2) ================= */
+
+  .movie-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    transition: transform .22s ease, border-color .22s, box-shadow .22s;
+  }
+  .movie-card:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+  .movie-card:disabled { cursor: not-allowed; opacity: .55; filter: grayscale(.6); }
+
+  @media (hover: hover) {
+    .movie-card:hover:not(:disabled) {
+      transform: translateY(-5px);
+      border-color: var(--yellow);
+      box-shadow: 0 24px 50px -24px rgba(0,0,0,.95),
+                  0 0 0 1px rgba(255,212,0,.35);
+    }
+    .movie-card:hover:not(:disabled) .cta { color: var(--yellow); }
+    .pick:hover:not(:disabled) { border-color: var(--yellow); background: #1d1b11; transform: translateY(-2px); }
+    .chip:hover { border-color: var(--border-2); color: var(--text); }
+    .tier:hover { border-color: var(--border-2); background: #1c1a12; }
+  }
+
+  .poster {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 92% at 50% 0%, hsl(var(--hue) 62% 40% / .82), transparent 62%),
+      linear-gradient(180deg, hsl(var(--hue) 30% 15%), #0c0b07 88%);
+  }
+  .poster::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 48%, rgba(0,0,0,.62));
+  }
+  .poster-emoji {
+    font-size: clamp(34px, 9vw, 58px);
+    filter: drop-shadow(0 12px 24px rgba(0,0,0,.65));
+    z-index: 1;
+  }
+
+  .badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: var(--yellow);
+    color: #12110b;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: .08em;
+  }
+  .soldout-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: #1a1810;
+    border: 1px solid #4a4430;
+    color: #b3ad97;
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: .1em;
+  }
+
+  .card-info { padding: 11px 12px 13px; }
+  .card-info h3 {
+    margin: 0 0 3px;
+    font-size: clamp(12.5px, 3.4vw, 14.5px);
+    font-weight: 800;
+    letter-spacing: -.012em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .genre {
+    margin: 0 0 9px;
+    font-size: clamp(10px, 2.8vw, 11.5px);
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .seats {
+    font-size: clamp(9.5px, 2.6vw, 10.5px);
+    font-weight: 800;
+    letter-spacing: .04em;
+    color: var(--yellow);
+    white-space: nowrap;
+  }
+  .seats.low { color: #ff8a5c; }
+  .cta {
+    font-size: clamp(9.5px, 2.6vw, 11.5px);
+    font-weight: 800;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: color .18s;
+  }
+
+  /* ================= MODAL ================= */
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(4,4,3,.84);
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
+    animation: fadeIn .2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    position: relative;
+    width: min(520px, 100%);
+    max-height: calc(100dvh - 36px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: linear-gradient(180deg, #17160f, #12110b);
+    border: 1px solid var(--border-2);
+    border-radius: 20px;
+    padding: 26px 24px 22px;
+    box-shadow: 0 44px 96px -32px rgba(0,0,0,.98),
+                inset 0 1px 0 rgba(255,212,0,.10);
+    animation: popIn .26s cubic-bezier(.2,.9,.3,1.2);
+    margin: auto;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(14px) scale(.97); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #1c1a12;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .2s, color .2s, border-color .2s;
+    z-index: 3;
+  }
+  .close:hover { background: var(--yellow); border-color: var(--yellow); color: #12110b; }
+
+  .step { display: none; }
+  .step.is-active { display: block; animation: slideIn .24s ease; }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(10px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  /* --- step 0: pick a movie --- */
+
+  .pick-head { padding-right: 38px; margin-bottom: 18px; }
+  .pick-head .m-day {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--yellow);
+    margin-bottom: 6px;
+  }
+
+  .pick-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    padding: 13px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: #16150e;
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color .2s, background .2s, transform .15s;
+  }
+  .pick:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+  .pick:disabled { opacity: .5; cursor: not-allowed; }
+
+  .pick-thumb {
+    width: 52px;
+    height: 70px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+  }
+
+  .pick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .pick-text b { font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; }
+  .pick-text small { font-size: 11px; color: var(--dim); line-height: 1.35; }
+  .pick-text .pick-seats { color: var(--yellow); font-weight: 800; }
+  .pick-text .pick-seats.out { color: var(--dim); }
+
+  /* --- step 1 --- */
+
+  .m-summary {
+    display: flex;
+    gap: 13px;
+    align-items: center;
+    padding-bottom: 17px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+    padding-right: 38px;
+  }
+  .m-poster {
+    width: 52px;
+    height: 70px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.10);
+  }
+  .m-sum-text { min-width: 0; }
+  .m-day {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--yellow);
+    margin-bottom: 4px;
+  }
+  .m-summary h2 {
+    margin: 0 0 3px;
+    font-size: clamp(16px, 4.4vw, 18.5px);
+    font-weight: 900;
+    letter-spacing: -.015em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .m-summary p {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .field { margin-bottom: 18px; }
+  .field > label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .limit-note {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: none;
+    color: var(--yellow);
+  }
+  .field.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .field.row > label { margin-bottom: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip {
+    padding: 10px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #1a1810;
+    color: var(--muted);
+    font: 700 12.5px ui-sans-serif, system-ui, sans-serif;
+    cursor: pointer;
+    transition: all .18s;
+    white-space: nowrap;
+    min-height: 42px;
+  }
+  .chip.on {
+    background: var(--yellow);
+    border-color: var(--yellow);
+    color: #12110b;
+    box-shadow: 0 10px 22px -12px rgba(255,212,0,.9);
+  }
+
+  .tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .tier {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 14px 12px 12px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: #16150e;
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: all .18s;
+    min-height: 84px;
+  }
+  .tier.on {
+    border-color: var(--yellow);
+    background: linear-gradient(180deg, #241f0a, #1a170d);
+    box-shadow: 0 0 0 1px var(--yellow), 0 14px 30px -16px rgba(255,212,0,.75);
+  }
+  .tier-price {
+    font-size: clamp(19px, 5.4vw, 23px);
+    font-weight: 900;
+    letter-spacing: -.03em;
+    color: var(--yellow);
+    line-height: 1.1;
+  }
+  .tier-name { font-size: 12.5px; font-weight: 800; margin-top: 3px; }
+  .tier-desc { font-size: 10.5px; color: var(--dim); line-height: 1.35; }
+  .tier.on .tier-desc { color: var(--muted); }
+  .tier-tag {
+    position: absolute;
+    top: -8px;
+    right: 9px;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: var(--yellow);
+    color: #12110b;
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: .09em;
+  }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: #16150e;
+  }
+  .stepper button {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 8px;
+    background: #252213;
+    color: var(--yellow);
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s, opacity .15s;
+  }
+  .stepper button:disabled { opacity: .28; cursor: not-allowed; }
+  .stepper span {
+    min-width: 36px;
+    text-align: center;
+    font-weight: 900;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+
+  .total-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 0 18px;
+    margin-top: 2px;
+    border-top: 1px dashed var(--border-2);
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .total-row b {
+    font-size: clamp(21px, 5.6vw, 24px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    color: var(--yellow);
+    text-transform: none;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 14px 20px;
+    border: 0;
+    border-radius: 12px;
+    font: 800 14px ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: .03em;
+    cursor: pointer;
+    transition: transform .12s, filter .2s, opacity .2s;
+    min-height: 48px;
+  }
+  .btn.primary {
+    background: linear-gradient(180deg, var(--yellow-3), var(--yellow-2));
+    color: #12110b;
+    box-shadow: 0 16px 32px -14px rgba(255,212,0,.95),
+                inset 0 1px 0 rgba(255,255,255,.6);
+  }
+  .btn.primary:active { transform: translateY(1px); }
+  .btn.ghost {
+    background: transparent;
+    color: var(--dim);
+    border: 1px solid var(--border);
+    margin-top: 9px;
+  }
+  .btn.ghost:hover { color: var(--yellow); border-color: var(--border-2); }
+
+  /* --- step 2: pay at the counter --- */
+
+  .step-title {
+    margin: 0 0 6px;
+    font-size: clamp(17px, 4.6vw, 20px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+  }
+  .step-sub {
+    margin: 0 0 20px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .step-sub b { color: var(--yellow); font-weight: 900; }
+
+  .pay-panel {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    padding: 16px;
+    margin-bottom: 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,212,0,.35);
+    background: linear-gradient(180deg, #211d0c, #17150d);
+    box-shadow: 0 0 0 1px rgba(255,212,0,.12),
+                inset 0 1px 0 rgba(255,212,0,.12);
+  }
+  .pay-icon {
+    width: 46px;
+    height: 46px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #2f2a14, #1a1810);
+    box-shadow: inset 0 0 0 1px rgba(255,212,0,.22);
+  }
+  .pay-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .pay-text b { font-size: 14.5px; font-weight: 800; }
+  .pay-text small { font-size: 11.5px; color: var(--dim); line-height: 1.45; }
+
+  .counter-steps {
+    margin: 0 0 20px;
+    padding: 0 0 0 4px;
+    list-style: none;
+    counter-reset: step;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .counter-steps li {
+    counter-increment: step;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .counter-steps li::before {
+    content: counter(step);
+    flex: 0 0 auto;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(255,212,0,.14);
+    border: 1px solid rgba(255,212,0,.4);
+    color: var(--yellow);
+    font-size: 10.5px;
+    font-weight: 900;
+  }
+  .counter-steps li b { color: var(--text); font-weight: 800; }
+
+  /* ================= PRINTER STAGE ================= */
+
+  .stage {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 22px 14px calc(18px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background:
+      radial-gradient(920px 640px at 50% -8%, rgba(255,212,0,.10) 0%, rgba(255,212,0,0) 66%),
+      radial-gradient(720px 520px at 50% 116%, rgba(255,184,0,.05) 0%, rgba(255,184,0,0) 70%),
+      #060603;
+    animation: fadeIn .25s ease;
+  }
+
+  .mute {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    right: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: #14130d;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .2s, color .2s, border-color .2s;
+    z-index: 5;
+  }
+  .mute:hover { background: var(--yellow); border-color: var(--yellow); color: #12110b; }
+
+  .scene {
+    position: relative;
+    width: var(--printer-w);
+    max-width: 100%;
+    height: calc(var(--ticket-h) + var(--printer-h));
+    flex: 0 0 auto;
+    margin: auto 0;
+  }
+
+  .paper-window {
+    position: absolute;
+    left: 50%;
+    bottom: var(--printer-h);
+    width: calc(var(--ticket-w) + 44px);
+    height: var(--ticket-h);
+    margin-left: calc((var(--ticket-w) + 44px) / -2);
+    overflow: hidden;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .ticket {
+    position: absolute;
+    left: 22px;
+    bottom: 0;
+    width: var(--ticket-w);
+    height: var(--ticket-h);
+    transform: translateY(100%);
+    will-change: transform;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(4px, 1.5vw, 7px);
+    padding: clamp(10px, 3.4vw, 14px) clamp(12px, 4.2vw, 18px) clamp(9px, 3vw, 12px);
+
+    background: linear-gradient(180deg, #fffdf4 0%, #fdfbf2 58%, #f2efe2 100%);
+    border-radius: 4px 4px 0 0;
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,.08),
+      0 -14px 38px rgba(0,0,0,.6),
+      -7px 0 16px rgba(0,0,0,.32),
+       7px 0 16px rgba(0,0,0,.32);
+    color: #131208;
+  }
+
+  .t-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px dashed #d7d3c0;
+    font: 800 clamp(6.8px, calc(var(--ticket-w) * .030), 8.6px)/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .14em;
+    color: #8d8972;
+  }
+  .t-admit {
+    background: #ffd400;
+    color: #131208;
+    padding: 3px 6px;
+    border-radius: 4px;
+    letter-spacing: .08em;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+
+  .t-title {
+    margin: 0;
+    width: 100%;
+    text-align: center;
+    font-size: clamp(12px, calc(var(--ticket-w) * .055), 16px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    color: #131208;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .t-qr { width: 52%; height: auto; display: block; flex: 0 0 auto; }
+
+  .t-rows { width: 100%; display: flex; flex-direction: column; gap: 2px; }
+  .t-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font: 700 clamp(7px, calc(var(--ticket-w) * .0315), 9.2px)/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .05em;
+    color: #8d8972;
+  }
+  .t-row b {
+    color: #131208;
+    font-weight: 800;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .t-row .t-code {
+    background: #131208;
+    color: #ffd400;
+    padding: .22em .5em;
+    border-radius: 4px;
+    letter-spacing: .12em;
+  }
+
+  .t-note {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: .4em .5em;
+    border-radius: 6px;
+    background: #fff7cf;
+    border: 1px dashed #dcc873;
+    color: #6d5b0d;
+    font: 900 clamp(6px, calc(var(--ticket-w) * .028), 8.2px)/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .05em;
+    text-align: center;
+  }
+
+  .t-foot {
+    width: 100%;
+    margin-top: auto;
+    padding-top: 7px;
+    border-top: 1px dashed #d7d3c0;
+    text-align: center;
+    font: 800 clamp(6px, calc(var(--ticket-w) * .028), 8.2px)/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .08em;
+    color: #8d8972;
+  }
+  .t-foot b { color: #131208; }
+
+  .printer {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: var(--printer-w);
+    max-width: 100%;
+    height: var(--printer-h);
+    margin-left: calc(var(--printer-w) / -2);
+    border-radius: calc(var(--printer-w) * .0566);
+    background: linear-gradient(180deg, #45412f 0%, #302d21 36%, #201e17 76%, #16150f 100%);
+    box-shadow:
+      0 46px 72px -28px rgba(0,0,0,.98),
+      0 10px 26px -10px rgba(0,0,0,.8),
+      inset 0 2px 0 rgba(255,235,150,.28),
+      inset 0 -14px 24px rgba(0,0,0,.55);
+    z-index: 5;
+  }
+
+  .printer::before {
+    content: '';
+    position: absolute;
+    inset: 1.6%;
+    border-radius: calc(var(--printer-w) * .045);
+    border: 1px solid rgba(255,212,0,.13);
+    pointer-events: none;
+  }
+
+  .printer.printing { animation: shake .1s linear infinite; }
+  @keyframes shake {
+    0%   { transform: translate(0, 0) rotate(0deg); }
+    25%  { transform: translate(-1.2px, .7px) rotate(-.16deg); }
+    50%  { transform: translate(1.2px, -.7px) rotate(.16deg); }
+    75%  { transform: translate(-.7px, -.7px) rotate(-.1deg); }
+    100% { transform: translate(0, 0) rotate(0deg); }
+  }
+
+  .slot {
+    position: absolute;
+    top: -1%;
+    left: 50%;
+    width: calc(var(--ticket-w) + 44px);
+    max-width: 96%;
+    height: 9.5%;
+    margin-left: calc((var(--ticket-w) + 44px) / -2);
+    border-radius: 10px;
+    background: linear-gradient(180deg, #030302 0%, #16150e 62%, #24210f 100%);
+    box-shadow:
+      0 2px 0 rgba(255,235,150,.4),
+      inset 0 7px 11px rgba(0,0,0,.98),
+      inset 0 -2px 4px rgba(255,212,0,.14);
+  }
+
+  .face {
+    position: absolute;
+    inset: 14.5% 4.8% 8.5%;
+    border-radius: calc(var(--printer-w) * .04);
+    background: linear-gradient(180deg, #2a2719, #1a1811);
+    box-shadow:
+      inset 0 1px 0 rgba(255,235,150,.16),
+      inset 0 -3px 9px rgba(0,0,0,.45);
+  }
+
+  .brand-plate {
+    position: absolute;
+    left: 4.5%;
+    top: 7%;
+    font: 900 clamp(8px, calc(var(--printer-w) * .0295), 12.5px)/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .12em;
+    color: #ffd400;
+    text-shadow: 0 0 12px rgba(255,212,0,.4);
+    white-space: nowrap;
+  }
+  .brand-plate span { opacity: .4; }
+
+  .led {
+    position: absolute;
+    right: 4.5%;
+    top: 7%;
+    width: 2.9%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff3ae, #ffd400 55%, #b8860b);
+    box-shadow: 0 0 12px rgba(255,212,0,.95), inset 0 0 2px rgba(0,0,0,.45);
+  }
+  .printer.printing .led { animation: ledblink .5s steps(1, end) infinite; }
+  @keyframes ledblink {
+    0%, 49% {
+      background: radial-gradient(circle at 35% 30%, #fff, #ff6b00 55%, #b32d00);
+      box-shadow: 0 0 18px rgba(255,107,0,.95);
+    }
+    50%, 100% {
+      background: radial-gradient(circle at 35% 30%, #4a4536, #26241a);
+      box-shadow: none;
+    }
+  }
+
+  .screen {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    transform: translate(-50%, -50%);
+    max-width: 82%;
+    padding: .7em 1.4em;
+    border-radius: 6px;
+    background: #08080a;
+    color: #ffd400;
+    font: 900 clamp(7.5px, calc(var(--printer-w) * .0236), 10px)/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .18em;
+    text-indent: .18em;
+    text-shadow: 0 0 10px rgba(255,212,0,.95);
+    box-shadow:
+      inset 0 0 14px rgba(255,212,0,.24),
+      0 1px 0 rgba(255,235,150,.28);
+    transition: color .2s, text-shadow .2s, box-shadow .2s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .screen.busy {
+    color: #ff9d2e;
+    text-shadow: 0 0 10px rgba(255,157,46,.95);
+    box-shadow:
+      inset 0 0 14px rgba(255,157,46,.26),
+      0 1px 0 rgba(255,235,150,.28);
+  }
+
+  .vents {
+    position: absolute;
+    left: 4%;
+    bottom: 8%;
+    width: 22%;
+    height: 14%;
+    border-radius: 4px;
+    opacity: .85;
+    background: repeating-linear-gradient(180deg,
+      rgba(255,212,0,.13) 0 2px, rgba(0,0,0,0) 2px 6px);
+  }
+
+  .tray {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: 5%;
+    height: 17%;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #35311f, #23200f);
+    box-shadow:
+      inset 0 4px 11px rgba(0,0,0,.65),
+      0 1px 0 rgba(255,235,150,.2);
+  }
+
+  .stage-actions {
+    margin-top: clamp(16px, 3vh, 26px);
+    width: min(340px, 100%);
+    flex: 0 0 auto;
+  }
+  .stage-actions .btn { animation: fadeIn .4s ease; }
+
+  .stage-hint {
+    margin: 12px 0 0;
+    font-size: 12.5px;
+    color: var(--dim);
+    text-align: center;
+    line-height: 1.55;
+  }
+  .stage-hint b { color: var(--yellow); }
+
+  /* ================= SCREENSHOT NOTICE ================= */
+
+  .shot-notice {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(3,3,2,.80);
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
+    animation: fadeIn .28s ease;
+  }
+
+  .notice-card {
+    width: min(410px, 100%);
+    margin: auto;
+    padding: 28px 24px 22px;
+    border-radius: 20px;
+    text-align: center;
+    background: linear-gradient(180deg, #1f1c11, #131209);
+    border: 1px solid rgba(255,212,0,.42);
+    box-shadow: 0 44px 96px -32px rgba(0,0,0,.98),
+                0 0 0 1px rgba(255,212,0,.10),
+                inset 0 1px 0 rgba(255,212,0,.16);
+    animation: popIn .34s cubic-bezier(.2,.9,.3,1.2);
+  }
+
+  .notice-cam {
+    width: 66px;
+    height: 66px;
+    margin: 0 auto 17px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 27px;
+    background: linear-gradient(160deg, var(--yellow-3), var(--yellow-2));
+    box-shadow: 0 16px 36px -12px rgba(255,212,0,.95),
+                0 0 0 7px rgba(255,212,0,.10);
+    animation: camPulse 2.1s ease-in-out infinite;
+  }
+  @keyframes camPulse {
+    0%, 100% { box-shadow: 0 16px 36px -12px rgba(255,212,0,.95), 0 0 0 7px rgba(255,212,0,.10); }
+    50%      { box-shadow: 0 16px 36px -12px rgba(255,212,0,.95), 0 0 0 13px rgba(255,212,0,.05); }
+  }
+
+  .notice-card h2 {
+    margin: 0 0 9px;
+    font-size: clamp(19px, 5vw, 22px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+  }
+  .notice-card > p {
+    margin: 0 0 17px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .notice-card > p b { color: var(--yellow); font-weight: 800; }
+
+  .notice-recap {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-bottom: 19px;
+    padding: 13px 14px;
+    border-radius: 12px;
+    background: #0d0c07;
+    border: 1px solid var(--border);
+    text-align: left;
+  }
+  .notice-recap .nr {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    font-size: 11.5px;
+    color: var(--dim);
+  }
+  .notice-recap .nr b {
+    color: #e6e1d0;
+    font-weight: 800;
+    text-align: right;
+  }
+  .notice-recap .nr .nr-code {
+    background: var(--yellow);
+    color: #131208;
+    padding: 2px 7px;
+    border-radius: 4px;
+    letter-spacing: .1em;
+    font-size: 11px;
+  }
+
+  /* ================= RESPONSIVE ================= */
+
+  @media (max-width: 760px) {
+    .site-nav a { padding: 8px 11px; font-size: 11px; }
+  }
+
+  @media (max-width: 560px) {
+    :root { --head-h: 66px; }
+
+    .site-nav { display: none; }
+    .brand-mark { width: 34px; height: 34px; border-radius: 9px; font-size: 15px; }
+    .brand-title { font-size: 11px; letter-spacing: .12em; }
+    .brand-sub { font-size: 9px; letter-spacing: .13em; }
+
+    .hero { padding-top: 24px; }
+    .hero-actions .btn { flex: 1 1 100%; }
+    .hstat { flex: 1 1 calc(50% - 5px); }
+    .hero-caption b { max-width: 46vw; }
+    .day-head { flex-direction: column; align-items: flex-start; gap: 5px; }
+    .day-meta { white-space: normal; }
+    .modal { padding: 22px 16px 18px; border-radius: 18px; }
+    .m-summary { padding-right: 34px; }
+
+    .movie-grid.poster-grid .poster-a4 { max-width: 300px; }
+    .countdown { width: min(72vw, 260px); }
+    .notice-card { padding: 24px 18px 18px; }
+  }
+
+  @media (max-width: 380px) {
+    .tiers { grid-template-columns: 1fr; }
+    .hstat { flex: 1 1 100%; }
+    .hero-copy h1 { font-size: 27px; }
+  }
+
+  @media (min-width: 1100px) {
+    .hero-copy { max-width: 720px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .printer.printing { animation: none; }
+    .movie-card, .btn, .tier, .bg-slide, .bg-art,
+    .poster-a4, .pick, .countdown, .intro-title { transition: none; }
+    .bg-art { transform: none !important; }
+    .hero-copy > *, .hero-bar { animation: none; }
+    .live-dot, .intro-beam, .intro-grain, .cd-sweep, .notice-cam { animation: none; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= CINEMA INTRO (countdown only) ================= -->
+<div class="cinema-intro" id="cinemaIntro">
+  <div class="intro-beam" aria-hidden="true"></div>
+
+  <div class="intro-stage">
+    <div class="countdown" id="countdown" aria-hidden="true">
+      <div class="cd-sweep"></div>
+      <div class="cd-ring"></div>
+      <div class="cd-h"></div>
+      <div class="cd-v"></div>
+      <div class="cd-num" id="cdNum">3</div>
+    </div>
+
+    <div class="intro-title">
+      <p class="intro-eyebrow">The Multimedia Club presents</p>
+      <h1>Movie Booth <em>Selections</em></h1>
+      <p class="intro-sub">Two Days Only · Dec 10 &amp; 11</p>
+    </div>
+  </div>
+
+  <div class="intro-grain" aria-hidden="true"></div>
+
+  <button class="intro-skip" id="introSkip" type="button">Skip intro →</button>
+</div>
+
+<noscript><style>.cinema-intro{display:none !important}</style></noscript>
+
+<!-- ================= BACKGROUND SLIDESHOW ================= -->
+<div class="bg-stage" id="bgStage" aria-hidden="true"></div>
+<div class="bg-scrim" aria-hidden="true"></div>
+
+<header class="site-head">
+  <div class="brand">
+    <div class="brand-mark">M</div>
+    <div>
+      <div class="brand-title">The Multimedia Club</div>
+      <div class="brand-sub">Movie Booth Selections</div>
+    </div>
+  </div>
+  <nav class="site-nav">
+    <a href="#day-dec10">Dec 10</a>
+    <a href="#day-dec11">Dec 11</a>
+  </nav>
+</header>
+
+<main>
+
+  <section class="hero" id="intro">
+    <div class="hero-copy">
+      <div class="eyebrow">Two Days Only · Dec 10 &amp; 11</div>
+      <h1>Movie Booth <em>Selections</em></h1>
+      <p>
+        Two days of films on the big screen. Grab a seat for <b>₱30</b>, or make it a night
+        with snacks and water for <b>₱40</b>. Every screening is capped at <b>30 tickets</b> —
+        book early, bring your friends, and <b>pay at the counter</b>.
+        <br><br>
+        <b>Dec 10 runs double features:</b> each A4 poster holds two films — tap it to choose yours.
+      </p>
+      <div class="hero-actions">
+        <a class="btn primary hero-btn" href="#day-dec10">Browse Dec 10 →</a>
+        <a class="btn ghost hero-btn" href="#day-dec11">Browse Dec 11 →</a>
+      </div>
+      <ul class="hero-stats">
+        <li class="hstat"><b id="statFilms">8</b><span>Films</span></li>
+        <li class="hstat"><b>2</b><span>Days</span></li>
+        <li class="hstat"><b>30</b><span>Seats / film</span></li>
+        <li class="hstat"><b>₱30–₱40</b><span>Per ticket</span></li>
+      </ul>
+    </div>
+
+    <div class="hero-bar">
+      <div class="hero-caption">
+        <span class="live-dot" aria-hidden="true"></span>
+        Now showing · <b id="bgTitle">Movie 1</b> <span id="bgDay"></span>
+      </div>
+      <div class="dots" id="slideDots" role="group" aria-label="Background slideshow"></div>
+    </div>
+  </section>
+
+  <div class="page-body">
+    <div class="page-inner">
+
+      <!-- ============ DAY 1: TWO A4 DOUBLE-FEATURE POSTERS ============ -->
+      <section class="day-section" id="day-dec10" data-day="dec10">
+        <div class="day-head">
+          <h2>December 10 <span class="day-pill">Day 1</span></h2>
+          <div class="day-meta" id="meta-dec10"></div>
+        </div>
+        <div class="movie-grid poster-grid" id="grid-dec10"></div>
+      </section>
+
+      <!-- ============ DAY 2: SINGLE MOVIE CARDS ============ -->
+      <section class="day-section" id="day-dec11" data-day="dec11">
+        <div class="day-head">
+          <h2>December 11 <span class="day-pill">Day 2</span></h2>
+          <div class="day-meta" id="meta-dec11"></div>
+        </div>
+        <div class="movie-grid" id="grid-dec11"></div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<!-- ================= BOOKING MODAL ================= -->
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Book tickets">
+    <button class="close" id="closeBtn" aria-label="Close">✕</button>
+
+    <!-- STEP 0: pick a movie from the poster -->
+    <section class="step" data-step="0">
+      <div class="pick-head">
+        <div class="m-day" id="pickDay">December 10</div>
+        <h2 class="step-title">Choose your movie</h2>
+        <p class="step-sub" id="pickSub">This poster has two films — pick the one you want.</p>
+      </div>
+      <div class="pick-list" id="pickList"></div>
+      <button class="btn ghost" id="pickCancel">← Back to posters</button>
+    </section>
+
+    <!-- STEP 1: details -->
+    <section class="step is-active" data-step="1">
+      <div class="m-summary">
+        <div class="m-poster" id="sumPoster">🎬</div>
+        <div class="m-sum-text">
+          <div class="m-day" id="sumDay">December 10</div>
+          <h2 id="sumTitle">Movie</h2>
+          <p id="sumMeta">Genre · runtime</p>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Showtime</label>
+        <div class="chips" id="timeChips"></div>
+      </div>
+
+      <div class="field">
+        <label>Ticket type</label>
+        <div class="tiers" id="tiers">
+          <button type="button" class="tier" data-tier="standard">
+            <span class="tier-price">₱30</span>
+            <span class="tier-name">Standard</span>
+            <span class="tier-desc">Movie ticket only</span>
+          </button>
+          <button type="button" class="tier" data-tier="snack">
+            <span class="tier-tag">BEST VALUE</span>
+            <span class="tier-price">₱40</span>
+            <span class="tier-name">Snack Pack</span>
+            <span class="tier-desc">Ticket + snacks &amp; water</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="field row">
+        <label>Tickets <span class="limit-note" id="limitNote">30 left</span></label>
+        <div class="stepper">
+          <button type="button" id="minus" aria-label="Fewer tickets">−</button>
+          <span id="qtyVal">1</span>
+          <button type="button" id="plus" aria-label="More tickets">+</button>
+        </div>
+      </div>
+
+      <div class="total-row">
+        <span>Total</span>
+        <b id="totalVal">₱30</b>
+      </div>
+
+      <button class="btn primary" id="toPayment">Continue</button>
+      <button class="btn ghost" id="changeMovie" hidden>← Choose a different movie</button>
+    </section>
+
+    <!-- STEP 2: pay at the counter -->
+    <section class="step" data-step="2">
+      <h2 class="step-title">Pay at the counter</h2>
+      <p class="step-sub">Amount to pay at the booth: <b id="payTotal">₱30</b></p>
+
+      <div class="pay-panel">
+        <span class="pay-icon">🏛️</span>
+        <span class="pay-text">
+          <b>Pay in person at the Multimedia Club booth</b>
+          <small>No online payment — settle the total when you arrive.</small>
+        </span>
+      </div>
+
+      <ol class="counter-steps">
+        <li><span><b>Print</b> your QR ticket now.</span></li>
+        <li><span><b>Screenshot</b> the QR code when the notice appears.</span></li>
+        <li><span><b>Show it at the counter</b> and pay <b id="payTotal2">₱30</b>.</span></li>
+      </ol>
+
+      <button class="btn primary" id="printNow">Print my QR ticket →</button>
+      <button class="btn ghost" id="backTo1">← Back</button>
+    </section>
+  </div>
+</div>
+
+<!-- ================= PRINTER STAGE ================= -->
+<div class="stage" id="stage" hidden>
+  <button class="mute" id="muteBtn" aria-label="Toggle sound" title="Toggle sound">🔊</button>
+
+  <div class="scene">
+    <div class="paper-window">
+      <div class="ticket" id="ticket">
+        <div class="t-head">
+          <span>MULTIMEDIA CLUB</span>
+          <span class="t-admit">ADMIT ONE</span>
+        </div>
+
+        <h3 class="t-title" id="tTitle">—</h3>
+
+        <canvas class="t-qr" id="tQr" width="512" height="512"></canvas>
+
+        <div class="t-rows">
+          <div class="t-row"><span>MOVIE NO.</span><b id="tMovie">—</b></div>
+          <div class="t-row"><span>DATE</span><b id="tDate">—</b></div>
+          <div class="t-row"><span>SHOWTIME</span><b id="tTime">—</b></div>
+          <div class="t-row"><span>TICKETS</span><b id="tQty">1</b></div>
+          <div class="t-row"><span>TYPE</span><b id="tType">—</b></div>
+          <div class="t-row"><span>ONE-TIME CODE</span><b class="t-code" id="tCode">—</b></div>
+        </div>
+
+        <div class="t-note">📸 SCREENSHOT THIS TICKET · SHOW AT COUNTER</div>
+
+        <div class="t-foot" id="tFoot">PAY AT THE COUNTER</div>
+      </div>
+    </div>
+
+    <div class="printer" id="printer">
+      <div class="slot"></div>
+      <div class="face">
+        <div class="brand-plate">TICKET<span>·</span>BOT</div>
+        <div class="led"></div>
+        <div class="screen" id="screen">READY</div>
+        <div class="vents"></div>
+      </div>
+      <div class="tray"></div>
+    </div>
+  </div>
+
+  <div class="stage-actions">
+    <button class="btn primary" id="doneBtn" hidden>Done</button>
+    <p class="stage-hint" id="stageHint">Printing your QR ticket…</p>
+  </div>
+
+  <!-- ============ SCREENSHOT NOTICE ============ -->
+  <div class="shot-notice" id="shotNotice" hidden role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle">
+    <div class="notice-card">
+      <div class="notice-cam" aria-hidden="true">📸</div>
+      <h2 id="noticeTitle">Screenshot your QR code</h2>
+      <p>
+        This QR is your <b>only ticket</b> for <b id="noticeMovie">this movie</b>.
+        Take a screenshot now — you'll need to show it at the counter to pay and enter.
+      </p>
+
+      <div class="notice-recap">
+        <div class="nr"><span>Movie</span><b id="noticeMovieRow">—</b></div>
+        <div class="nr"><span>Date</span><b id="noticeDate">—</b></div>
+        <div class="nr"><span>Showtime</span><b id="noticeTime">—</b></div>
+        <div class="nr"><span>Tickets</span><b id="noticeQty">—</b></div>
+        <div class="nr"><span>One-time code</span><b class="nr-code" id="noticeCode">—</b></div>
+      </div>
+
+      <button class="btn primary" id="noticeOk">Got it — I'll screenshot</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR encoder -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+  if (typeof qrcode === 'undefined') {
+    document.write('<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"><\/script>');
+  }
+</script>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const peso = (n) => '₱' + (Number.isInteger(n) ? n : Number(n).toFixed(2));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /* =========================================================
+     CONFIG
+     ========================================================= */
+
+  const MAX_PER_MOVIE = 30;
+  const YEAR = (() => {
+    const n = new Date();
+    return (n.getMonth() > 11 || (n.getMonth() === 11 && n.getDate() > 11))
+      ? n.getFullYear() + 1
+      : n.getFullYear();
+  })();
+
+  const TIERS = {
+    standard: { label: 'Standard',   price: 30 },
+    snack:    { label: 'Snack Pack', price: 40 }
+  };
+
+  const SHOWTIMES = ['11:00 AM', '1:30 PM', '4:00 PM', '7:00 PM'];
+
+  /* ---------------------------------------------------------
+     DAY 1 — TWO A4 posters, each holding TWO films
+     --------------------------------------------------------- */
+  const DAYS = [
+    {
+      key: 'dec10',
+      label: 'December 10',
+      date: new Date(YEAR, 11, 10),
+      posters: [
+        {
+          id: 'p1',
+          movies: [
+            { id: '1101', title: 'Your Name',      genre: 'Anime · Fantasy · Romance', rating: 'PG', runtime: '1h 46m', hue: 220, emoji: '🌠', image: 'movie-images/1101.jpg' },
+            { id: '1102', title: 'The Iron Giant', genre: 'Animation · Sci-Fi',        rating: 'PG', runtime: '1h 26m', hue: 30,  emoji: '🤖', image: 'movie-images/1102.jpg' }
+          ]
+        },
+        {
+          id: 'p2',
+          movies: [
+            { id: '1103', title: 'Spirited Away',  genre: 'Anime · Fantasy',        rating: 'PG', runtime: '2h 05m', hue: 350, emoji: '🐉', image: 'movie-images/1103.jpg' },
+            { id: '1104', title: 'The Wild Robot', genre: 'Animation · Adventure',  rating: 'PG', runtime: '1h 42m', hue: 150, emoji: '🦆', image: 'movie-images/1104.jpg' }
+          ]
+        }
+      ]
+    },
+    {
+      key: 'dec11',
+      label: 'December 11',
+      date: new Date(YEAR, 11, 11),
+      movies: [
+        { id: '1205', title: 'Iron Garden',   genre: 'Fantasy · Adventure', rating: 'PG',    runtime: '2h 20m', hue: 140, emoji: '🌿', image: 'movie-images/1205.jpg' },
+        { id: '1206', title: 'Static',        genre: 'Horror',              rating: 'R',     runtime: '1h 39m', hue: 0,   emoji: '📺', image: 'movie-images/1206.jpg' },
+        { id: '1207', title: 'Solar Drift',   genre: 'Sci-Fi',              rating: 'PG-13', runtime: '1h 52m', hue: 45,  emoji: '☀️', image: 'movie-images/1207.jpg' },
+        { id: '1208', title: 'Velvet Alley',  genre: 'Crime · Drama',       rating: 'R',     runtime: '2h 08m', hue: 285, emoji: '🎷', image: 'movie-images/1208.jpg' }
+      ]
+    }
+  ];
+
+  const dayMovies = (day) =>
+    day.posters ? day.posters.flatMap((p) => p.movies) : day.movies;
+
+  /* =========================================================
+     STATE
+     ========================================================= */
+
+  const SOLD = {};   // `${dayKey}:${movieId}` → number sold
+
+  const state = {
+    day: null,
+    movie: null,
+    poster: null,
+    fromPoster: false,
+    time: null,
+    tier: 'standard',
+    qty: 1,
+    maxQty: MAX_PER_MOVIE,
+    code: null,
+    matrix: null,
+    printing: false,
+    paperOut: 0,
+    muted: false
+  };
+
+  const stockKey = (dayKey, movieId) => `${dayKey}:${movieId}`;
+  const remaining = (dayKey, movieId) =>
+    Math.max(0, MAX_PER_MOVIE - (SOLD[stockKey(dayKey, movieId)] || 0));
+
+  /* =========================================================
+     DOM REFS
+     ========================================================= */
+
+  const overlay   = $('overlay');
+  const stage     = $('stage');
+  const ticket    = $('ticket');
+  const canvas    = $('tQr');
+  const ctx       = canvas.getContext('2d');
+  const printer   = $('printer');
+  const screenEl  = $('screen');
+  const doneBtn   = $('doneBtn');
+  const stageHint = $('stageHint');
+  const muteBtn   = $('muteBtn');
+
+  const shotNotice = $('shotNotice');
+  const noticeOk   = $('noticeOk');
+
+  const bgStage   = $('bgStage');
+  const dotsEl    = $('slideDots');
+  const bgTitle   = $('bgTitle');
+  const bgDay     = $('bgDay');
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* =========================================================
+     FORMATTERS
+     ========================================================= */
+
+  const fmtLong = (d) =>
+    d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+  const fmtWeekday = (d) =>
+    d.toLocaleDateString(undefined, { weekday: 'long' });
+
+  function isoDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function genCode() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < 8; i++) {
+      if (i === 4) s += '-';
+      s += A[Math.floor(Math.random() * A.length)];
+    }
+    return s;
+  }
+
+  /* =========================================================
+     DAY GRIDS
+     ========================================================= */
+
+  function renderMovieCard(day, m) {
+    const left = remaining(day.key, m.id);
+    const soldOut = left <= 0;
+    const low = !soldOut && left <= 5;
+
+    return `
+      <button class="movie-card${soldOut ? ' sold-out' : ''}"
+              type="button"
+              data-day="${day.key}"
+              data-id="${m.id}"
+              style="--hue:${m.hue}"
+              ${soldOut ? 'disabled aria-disabled="true"' : ''}>
+        <div class="poster" style="${m.image ? 'background-image:url(' + m.image + ');background-size:cover;background-position:center' : ''}">
+          <span class="badge">${m.rating}</span>
+          ${soldOut ? '<span class="soldout-badge">SOLD OUT</span>' : ''}
+          <span class="poster-emoji" style="${m.image ? 'opacity:.35' : ''}">${m.emoji}</span>
+        </div>
+        <div class="card-info">
+          <h3>${m.title}</h3>
+          <p class="genre">${m.genre} · ${m.runtime}</p>
+          <div class="card-foot">
+            <span class="seats${low ? ' low' : ''}">${soldOut ? '0 left' : left + ' left'}</span>
+            <span class="cta">${soldOut ? 'Unavailable' : 'Get tickets →'}</span>
+          </div>
+        </div>
+      </button>
+    `;
+  }
+
+  /**
+   * A4 double-feature poster.
+   * @param {number} idx zero-based poster index → label "Poster 1", "Poster 2"…
+   */
+  function renderPosterCard(day, poster, idx) {
+    const posterNo = idx + 1;
+
+    const panes = poster.movies.map((m) => {
+      const left = remaining(day.key, m.id);
+      const out = left <= 0;
+      const low = !out && left <= 5;
+
+      return `
+        <div class="a4-pane${out ? ' is-out' : ''}" style="--hue:${m.hue};${m.image ? 'background-image:url(' + m.image + ');background-size:cover;background-position:center' : ''}">
+          <div class="a4-pane-info">
+            <h4>${m.title}</h4>
+            <p>${m.genre}</p>
+            <span class="a4-left${out ? ' out' : (low ? ' low' : '')}">
+              ${out ? 'Sold out' : left + ' seats left'}
+            </span>
+          </div>
+          <span class="a4-rating">${m.rating}</span>
+          <span class="a4-emoji" style="${m.image ? 'opacity:.35' : ''}">${m.emoji}</span>
+        </div>
+      `;
+    }).join('');
+
+    const allOut = poster.movies.every((m) => remaining(day.key, m.id) <= 0);
+    const label = poster.movies.map((m) => m.title).join(' and ');
+
+    return `
+      <button class="poster-a4${allOut ? ' sold-out' : ''}"
+              type="button"
+              data-day="${day.key}"
+              data-poster="${poster.id}"
+              ${allOut ? 'disabled aria-disabled="true"' : ''}
+              aria-label="Poster ${posterNo}: ${label}. Tap to choose a movie.">
+        <div class="a4-head">
+          <span class="a4-club">Poster ${posterNo}</span>
+          <span class="a4-date">${day.label}</span>
+        </div>
+        <div class="a4-films">${panes}</div>
+        <div class="a4-foot">
+          <span>${allOut ? 'Both films sold out' : 'Tap to choose a movie'}</span>
+          ${allOut ? '' : '<span class="a4-arrow">→</span>'}
+        </div>
+      </button>
+    `;
+  }
+
+  function renderDay(day) {
+    const grid = $('grid-' + day.key);
+    const meta = $('meta-' + day.key);
+    const movies = dayMovies(day);
+
+    const totalLeft = movies.reduce((s, m) => s + remaining(day.key, m.id), 0);
+    const filmsTxt = day.posters
+      ? `${day.posters.length} posters · ${movies.length} films`
+      : `${movies.length} films`;
+
+    meta.innerHTML = `${fmtWeekday(day.date)} · <b>${filmsTxt}</b> · <b>${totalLeft}</b> of ${movies.length * MAX_PER_MOVIE} seats left`;
+
+    if (day.posters) {
+      grid.classList.add('poster-grid');
+      grid.innerHTML = day.posters.map((p, i) => renderPosterCard(day, p, i)).join('');
+    } else {
+      grid.classList.remove('poster-grid');
+      grid.innerHTML = movies.map((m) => renderMovieCard(day, m)).join('');
+    }
+  }
+
+  function renderAllDays() {
+    DAYS.forEach(renderDay);
+  }
+
+  /* =========================================================
+     CARD CLICKS
+     ========================================================= */
+
+  document.addEventListener('click', (e) => {
+    const posterBtn = e.target.closest('.poster-a4');
+    if (posterBtn && !posterBtn.disabled) {
+      const day = DAYS.find((d) => d.key === posterBtn.dataset.day);
+      const poster = day && day.posters.find((p) => p.id === posterBtn.dataset.poster);
+      if (day && poster) openPosterPick(day, poster);
+      return;
+    }
+
+    const card = e.target.closest('.movie-card');
+    if (card && !card.disabled) {
+      const day = DAYS.find((d) => d.key === card.dataset.day);
+      const movie = day && dayMovies(day).find((m) => m.id === card.dataset.id);
+      if (day && movie) openBooking(day, movie);
+    }
+  });
+
+  /* =========================================================
+     FULL-PAGE BACKGROUND SLIDESHOW — "Movie 1" … "Movie 10"
+     ========================================================= */
+
+  const BG_MS    = 4600;
+  const BG_COUNT = 10;
+  const BG_HUES  = [220, 30, 350, 150, 265, 0, 45, 285, 195, 120];
+
+  let bgItems = [];
+  let bgSlides = [];
+  let bgIndex = 0;
+  let bgTimer = null;
+
+  function bgGradient(hue) {
+    const h2 = (hue + 45) % 360;
+    const h3 = (hue + 320) % 360;
+    return `
+      radial-gradient(115% 88% at 50% -4%, hsl(${hue} 70% 44% / .92), transparent 62%),
+      radial-gradient(95% 80% at 88% 92%, hsl(${h2} 72% 38% / .74), transparent 58%),
+      radial-gradient(85% 72% at 8% 82%, hsl(${h3} 66% 32% / .62), transparent 60%),
+      linear-gradient(165deg, hsl(${hue} 44% 15%) 0%, #07070a 88%)`;
+  }
+
+  function buildBackground() {
+    bgItems = [];
+
+    for (let i = 0; i < BG_COUNT; i++) {
+      bgItems.push({
+        label: 'Movie ' + (i + 1),
+        hue: BG_HUES[i % BG_HUES.length]
+      });
+    }
+
+    bgStage.innerHTML = bgItems.map((item, i) => `
+      <div class="bg-slide${i === 0 ? ' on' : ''}">
+        <div class="bg-art" data-label="${item.label}"
+             style="background:${bgGradient(item.hue)}"></div>
+      </div>
+    `).join('');
+
+    bgSlides = Array.from(bgStage.children);
+
+    dotsEl.innerHTML = bgItems.map((item, i) => `
+      <button class="dot${i === 0 ? ' on' : ''}" type="button" data-i="${i}"
+              aria-label="Background: ${item.label}"></button>
+    `).join('');
+
+    bgIndex = 0;
+    setBgCaption(0);
+    startBgAuto();
+  }
+
+  function setBgCaption(i) {
+    const item = bgItems[i];
+    if (!item) return;
+    bgTitle.textContent = item.label;
+    bgDay.textContent = '';
+  }
+
+  function goBg(i, user = false) {
+    const n = bgItems.length;
+    if (!n) return;
+
+    const next = ((i % n) + n) % n;
+    if (next === bgIndex && !user) return;
+
+    if (bgSlides[bgIndex]) bgSlides[bgIndex].classList.remove('on');
+    if (bgSlides[next]) bgSlides[next].classList.add('on');
+
+    dotsEl.querySelectorAll('.dot').forEach((d, k) => d.classList.toggle('on', k === next));
+
+    bgIndex = next;
+    setBgCaption(next);
+
+    if (user) startBgAuto();
+  }
+
+  function startBgAuto() {
+    stopBgAuto();
+    if (reduceMotion.matches) return;
+    bgTimer = setInterval(() => {
+      if (!document.hidden) goBg(bgIndex + 1);
+    }, BG_MS);
+  }
+
+  function stopBgAuto() {
+    if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
+  }
+
+  dotsEl.addEventListener('click', (e) => {
+    const dot = e.target.closest('.dot');
+    if (!dot) return;
+    goBg(Number(dot.dataset.i), true);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopBgAuto();
+    else startBgAuto();
+  });
+
+  if (reduceMotion.addEventListener) {
+    reduceMotion.addEventListener('change', startBgAuto);
+  }
+
+  /* =========================================================
+     CINEMA INTRO — countdown only, no curtains
+     ========================================================= */
+
+  const introEl   = $('cinemaIntro');
+  const introSkip = $('introSkip');
+  const cdNum     = $('cdNum');
+
+  let introDone = false;
+  let introTimers = [];
+
+  const introAt = (ms, fn) => introTimers.push(setTimeout(fn, ms));
+
+  function clearIntroTimers() {
+    introTimers.forEach(clearTimeout);
+    introTimers = [];
+  }
+
+  function endIntro() {
+    if (introDone) return;
+    introDone = true;
+    clearIntroTimers();
+    document.body.classList.remove('intro-open');
+    introEl.classList.add('finish');
+    setTimeout(() => { introEl.style.display = 'none'; }, 900);
+  }
+
+  function runIntro() {
+    if (reduceMotion.matches) {
+      introEl.style.display = 'none';
+      introDone = true;
+      return;
+    }
+
+    document.body.classList.add('intro-open');
+
+    // projector light on
+    introAt(140, () => introEl.classList.add('lights'));
+
+    // countdown leader: 3 → 2 → 1
+    introAt(340,  () => { introEl.classList.add('count'); cdNum.textContent = '3'; });
+    introAt(1090, () => { cdNum.textContent = '2'; });
+    introAt(1840, () => { cdNum.textContent = '1'; });
+
+    // countdown fades out, title card fades in
+    introAt(2560, () => {
+      introEl.classList.add('title');
+      introEl.classList.remove('count');
+    });
+
+    // fade the whole intro away
+    introAt(4500, endIntro);
+  }
+
+  introSkip.addEventListener('click', (e) => { e.stopPropagation(); endIntro(); });
+  introEl.addEventListener('click', endIntro);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !introDone) endIntro();
+  });
+
+  /* =========================================================
+     BOOKING FLOW
+     ========================================================= */
+
+  function setStep(n) {
+    document.querySelectorAll('.step').forEach((s) => {
+      s.classList.toggle('is-active', Number(s.dataset.step) === n);
+    });
+  }
+
+  /* --- STEP 0: pick which film on the A4 poster --- */
+
+  function openPosterPick(day, poster) {
+    state.day = day;
+    state.poster = poster;
+    state.movie = null;
+    state.fromPoster = true;
+
+    $('pickDay').textContent = day.label;
+    $('pickSub').textContent =
+      poster.movies.map((m) => m.title).join('  +  ') + ' — pick the one you want.';
+
+    $('pickList').innerHTML = poster.movies.map((m) => {
+      const left = remaining(day.key, m.id);
+      const out = left <= 0;
+
+      return `
+        <button class="pick" type="button" data-id="${m.id}" ${out ? 'disabled' : ''}>
+          <div class="pick-thumb"
+               style="background:linear-gradient(160deg, hsl(${m.hue} 62% 40%), hsl(${m.hue} 45% 12%))">
+            ${m.emoji}
+          </div>
+          <div class="pick-text">
+            <b>${m.title}</b>
+            <small>${m.genre} · ${m.runtime} · ${m.rating}</small>
+            <small class="pick-seats${out ? ' out' : ''}">${out ? 'Sold out' : left + ' seats left'}</small>
+          </div>
+          <span class="pay-arrow">${out ? '' : '→'}</span>
+        </button>
+      `;
+    }).join('');
+
+    setStep(0);
+    overlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('closeBtn').focus({ preventScroll: true });
+  }
+
+  $('pickList').addEventListener('click', (e) => {
+    const btn = e.target.closest('.pick');
+    if (!btn || btn.disabled) return;
+    const movie = state.poster && state.poster.movies.find((m) => m.id === btn.dataset.id);
+    if (movie) selectMovie(state.day, movie);
+  });
+
+  $('pickCancel').addEventListener('click', closeBooking);
+
+  /* --- STEP 1: details --- */
+
+  function openBooking(day, movie) {
+    state.fromPoster = false;
+    state.poster = null;
+    selectMovie(day, movie);
+  }
+
+  function selectMovie(day, movie) {
+    const left = remaining(day.key, movie.id);
+    if (left <= 0) return;
+
+    state.day = day;
+    state.movie = movie;
+    state.time = SHOWTIMES[0];
+    state.tier = 'standard';
+    state.qty = 1;
+    state.maxQty = Math.min(MAX_PER_MOVIE, left);
+    state.code = null;
+
+    const poster = $('sumPoster');
+    poster.textContent = movie.emoji;
+    poster.style.background =
+      `linear-gradient(160deg, hsl(${movie.hue} 62% 40%), hsl(${movie.hue} 45% 12%))`;
+
+    $('sumDay').textContent = day.label;
+    $('sumTitle').textContent = movie.title;
+    $('sumMeta').textContent = `${movie.genre} · ${movie.runtime} · ${movie.rating}`;
+
+    $('changeMovie').hidden = !state.fromPoster;
+
+    renderTiers();
+    renderTimeChips();
+    renderQty();
+    updateTotals();
+
+    setStep(1);
+    overlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeBooking() {
+    overlay.hidden = true;
+    if (stage.hidden) document.body.style.overflow = '';
+  }
+
+  function renderTiers() {
+    document.querySelectorAll('.tier').forEach((btn) => {
+      btn.classList.toggle('on', btn.dataset.tier === state.tier);
+    });
+  }
+
+  function renderTimeChips() {
+    $('timeChips').innerHTML = SHOWTIMES.map((t) => `
+      <button type="button" class="chip${t === state.time ? ' on' : ''}"
+              data-time="${t}">${t}</button>
+    `).join('');
+  }
+
+  function renderQty() {
+    const left = remaining(state.day.key, state.movie.id);
+    $('qtyVal').textContent = state.qty;
+    $('limitNote').textContent = `${left} left`;
+    $('minus').disabled = state.qty <= 1;
+    $('plus').disabled = state.qty >= state.maxQty;
+  }
+
+  const currentPrice = () => TIERS[state.tier].price;
+
+  function updateTotals() {
+    const total = currentPrice() * state.qty;
+    $('totalVal').textContent = peso(total);
+    $('payTotal').textContent = peso(total);
+    $('payTotal2').textContent = peso(total);
+  }
+
+  $('tiers').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tier');
+    if (!btn) return;
+    state.tier = btn.dataset.tier;
+    renderTiers();
+    updateTotals();
+  });
+
+  $('timeChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-time]');
+    if (!chip) return;
+    state.time = chip.dataset.time;
+    renderTimeChips();
+  });
+
+  $('minus').addEventListener('click', () => {
+    state.qty = clamp(state.qty - 1, 1, state.maxQty);
+    renderQty();
+    updateTotals();
+  });
+
+  $('plus').addEventListener('click', () => {
+    state.qty = clamp(state.qty + 1, 1, state.maxQty);
+    renderQty();
+    updateTotals();
+  });
+
+  $('toPayment').addEventListener('click', () => setStep(2));
+  $('backTo1').addEventListener('click', () => setStep(1));
+  $('closeBtn').addEventListener('click', closeBooking);
+
+  $('changeMovie').addEventListener('click', () => {
+    if (state.poster) openPosterPick(state.day, state.poster);
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeBooking();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !overlay.hidden) closeBooking();
+  });
+
+  /* --- STEP 2: print ticket (pay at the counter) --- */
+
+  $('printNow').addEventListener('click', () => {
+    overlay.hidden = true;
+    openStage();
+  });
+
+  function reserveTickets() {
+    const key = stockKey(state.day.key, state.movie.id);
+    SOLD[key] = (SOLD[key] || 0) + state.qty;
+    renderAllDays();
+  }
+
+  /* =========================================================
+     QR MATRIX
+     ========================================================= */
+
+  function buildMatrix(text) {
+    if (typeof qrcode !== 'function') throw new Error('QR library unavailable');
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+
+    const n = qr.getModuleCount();
+    const m = new Uint8Array(n * n);
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        m[r * n + c] = qr.isDark(r, c) ? 1 : 0;
+      }
+    }
+    return { n, m };
+  }
+
+  function rrSub(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y,     x + w, y + h, r);
+    c.arcTo(x + w, y + h, x,     y + h, r);
+    c.arcTo(x,     y + h, x,     y,     r);
+    c.arcTo(x,     y,     x + w, y,     r);
+    c.closePath();
+  }
+
+  function rrPath(c, x, y, w, h, r) {
+    c.beginPath();
+    rrSub(c, x, y, w, h, r);
+  }
+
+  function renderQR(reveal) {
+    const S = canvas.width;
+    ctx.clearRect(0, 0, S, S);
+
+    const q = state.matrix;
+    if (!q) return;
+
+    const { n, m } = q;
+    const quiet = 3;
+    const total = n + quiet * 2;
+    const cell  = S / total;
+    const ox    = quiet * cell;
+    const oy    = quiet * cell;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, S, S * reveal);
+    ctx.clip();
+
+    ctx.fillStyle = '#131208';
+
+    const inFinder = (r, c) =>
+      (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (!m[r * n + c] || inFinder(r, c)) continue;
+        rrPath(ctx, ox + c * cell, oy + r * cell, cell, cell, cell * 0.32);
+        ctx.fill();
+      }
+    }
+
+    const corners = [[0, 0], [0, n - 7], [n - 7, 0]];
+    for (const [r0, c0] of corners) {
+      const x = ox + c0 * cell;
+      const y = oy + r0 * cell;
+      const u = cell;
+
+      ctx.beginPath();
+      rrSub(ctx, x,     y,     7 * u, 7 * u, 2.2 * u);
+      rrSub(ctx, x + u, y + u, 5 * u, 5 * u, 1.4 * u);
+      ctx.fill('evenodd');
+
+      rrPath(ctx, x + 2 * u, y + 2 * u, 3 * u, 3 * u, 0.9 * u);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /* =========================================================
+     TWEEN
+     ========================================================= */
+
+  function tween(duration, onUpdate) {
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      function frame(now) {
+        const t = Math.min(1, (now - t0) / duration);
+        onUpdate(t);
+        if (t < 1) requestAnimationFrame(frame);
+        else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  /* =========================================================
+     AUDIO
+     ========================================================= */
+
+  let actx = null;
+  let noiseBuf = null;
+
+  function getCtx() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      actx = new AC();
+    }
+    return actx;
+  }
+
+  function getNoise(ac) {
+    if (noiseBuf) return noiseBuf;
+    const len = Math.floor(ac.sampleRate * 0.08);
+    noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+
+  function playPrintSound(dur) {
+    if (state.muted) return;
+    try {
+      const ac = getCtx();
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+
+      const t0 = ac.currentTime + 0.02;
+
+      const hum = ac.createOscillator();
+      hum.type = 'sawtooth';
+      hum.frequency.setValueAtTime(42, t0);
+      hum.frequency.linearRampToValueAtTime(56, t0 + dur * 0.5);
+      hum.frequency.linearRampToValueAtTime(44, t0 + dur);
+
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 260;
+
+      const hg = ac.createGain();
+      hg.gain.setValueAtTime(0.0001, t0);
+      hg.gain.linearRampToValueAtTime(0.05, t0 + 0.12);
+      hg.gain.setValueAtTime(0.05, t0 + dur - 0.25);
+      hg.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+
+      hum.connect(lp).connect(hg).connect(ac.destination);
+      hum.start(t0);
+      hum.stop(t0 + dur + 0.05);
+
+      const buf = getNoise(ac);
+      const clicks = 58;
+      for (let i = 0; i < clicks; i++) {
+        const t = t0 + (i / clicks) * dur;
+
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1500 + Math.random() * 1400;
+        bp.Q.value = 7;
+
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.05, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+
+        src.connect(bp).connect(g).connect(ac.destination);
+        src.start(t);
+        src.stop(t + 0.06);
+      }
+    } catch (e) { /* audio optional */ }
+  }
+
+  function playChime() {
+    if (state.muted) return;
+    try {
+      const ac = getCtx();
+      const t0 = ac.currentTime + 0.02;
+      [880, 1318.5].forEach((freq, i) => {
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq;
+
+        const t = t0 + i * 0.11;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.075, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+
+        o.connect(g).connect(ac.destination);
+        o.start(t);
+        o.stop(t + 0.4);
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  muteBtn.addEventListener('click', () => {
+    state.muted = !state.muted;
+    muteBtn.textContent = state.muted ? '🔇' : '🔊';
+    muteBtn.setAttribute('aria-label', state.muted ? 'Unmute sound' : 'Mute sound');
+  });
+
+  /* =========================================================
+     PRINTER STAGE
+     ========================================================= */
+
+  function openStage() {
+    stage.hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    doneBtn.hidden = true;
+    shotNotice.hidden = true;
+    stageHint.hidden = false;
+    stageHint.textContent = 'Printing your QR ticket…';
+    screenEl.textContent = 'READY';
+    screenEl.classList.remove('busy');
+
+    state.paperOut = 0;
+    ticket.style.transform = 'translateY(100%)';
+    renderQR(0);
+
+    setTimeout(printTicket, 380);
+  }
+
+  function closeStage() {
+    stage.hidden = true;
+    shotNotice.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  async function printTicket() {
+    if (state.printing || !state.movie) return;
+    state.printing = true;
+
+    const m = state.movie;
+    const tier = TIERS[state.tier];
+    const total = tier.price * state.qty;
+
+    state.code = genCode();
+
+    const payload =
+      `MULTIMEDIA-CLUB|MOV:${m.id}|DATE:${isoDate(state.day.date)}|` +
+      `TIME:${state.time}|QTY:${state.qty}|TYPE:${tier.label}|` +
+      `TOTAL:${total}|CODE:${state.code}`;
+
+    try {
+      state.matrix = buildMatrix(payload);
+    } catch (err) {
+      screenEl.textContent = 'ERROR';
+      screenEl.classList.add('busy');
+      state.printing = false;
+      return;
+    }
+
+    $('tTitle').textContent  = m.title;
+    $('tMovie').textContent  = '#' + m.id;
+    $('tDate').textContent   = fmtLong(state.day.date);
+    $('tTime').textContent   = state.time;
+    $('tQty').textContent    = state.qty + (state.qty === 1 ? ' person' : ' people');
+    $('tType').textContent   = tier.label;
+    $('tCode').textContent   = state.code;
+    $('tFoot').innerHTML     = `PAY <b>${peso(total)}</b> AT THE COUNTER · NON-REFUNDABLE`;
+
+    ticket.style.transform = 'translateY(100%)';
+    renderQR(0);
+
+    reserveTickets();
+
+    printer.classList.add('printing');
+    screenEl.textContent = 'PRINTING';
+    screenEl.classList.add('busy');
+
+    playPrintSound(2.6);
+    await sleep(380);
+
+    const DURATION = 2300;
+    const STEPS = 110;
+
+    await tween(DURATION, (t) => {
+      const eased = Math.pow(t, 0.92);
+      const p = Math.round(eased * STEPS) / STEPS;
+
+      state.paperOut = p;
+      ticket.style.transform = `translateY(${(1 - p) * 100}%)`;
+      renderQR(clamp((p - 0.26) / 0.52, 0, 1));
+    });
+
+    renderQR(1);
+    ticket.style.transform = 'translateY(0)';
+
+    printer.classList.remove('printing');
+    screenEl.textContent = 'DONE';
+    screenEl.classList.remove('busy');
+    playChime();
+
+    state.printing = false;
+
+    // Pop the screenshot notice
+    showShotNotice();
+  }
+
+  /* =========================================================
+     SCREENSHOT NOTICE
+     ========================================================= */
+
+  function showShotNotice() {
+    const m = state.movie;
+    const tier = TIERS[state.tier];
+
+    $('noticeMovie').textContent    = m.title;
+    $('noticeMovieRow').textContent = m.title;
+    $('noticeDate').textContent     = fmtLong(state.day.date);
+    $('noticeTime').textContent     = state.time;
+    $('noticeQty').textContent      = state.qty + ' × ' + tier.label;
+    $('noticeCode').textContent     = state.code;
+
+    shotNotice.hidden = false;
+    noticeOk.focus({ preventScroll: true });
+  }
+
+  noticeOk.addEventListener('click', () => {
+    shotNotice.hidden = true;
+    stageHint.textContent = 'Screenshot saved? Show the QR at the counter and pay.';
+    doneBtn.hidden = false;
+    doneBtn.focus({ preventScroll: true });
+  });
+
+  doneBtn.addEventListener('click', closeStage);
+
+  /* =========================================================
+     INIT
+     ========================================================= */
+
+  const totalFilms = DAYS.reduce((n, d) => n + dayMovies(d).length, 0);
+  $('statFilms').textContent = totalFilms;
+
+  renderAllDays();
+  buildBackground();
+  renderQR(0);
+  ticket.style.transform = 'translateY(100%)';
+
+  runIntro();
+
+  window.addEventListener('load', () => {
+    if (typeof qrcode !== 'function') {
+      console.warn('QR library not loaded — tickets may fail.');
+    }
+  });
+})();
+</script>
+</body>
+</html>

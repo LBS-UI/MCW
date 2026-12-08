@@ -517,6 +517,17 @@ async function handleRequests(request, env) {
   await env.DB.prepare("INSERT OR REPLACE INTO club_requests (id, user_id, username, title, category, priority, description, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(body.id, body.userId, body.username, body.title, body.category, body.priority, body.description, body.status || "Pending", body.createdAt || new Date().toISOString()).run();
   return json(200, { ok: true });
 }
+const TICKET_MOVIES = {
+  "1101": { day: "dec10", title: "Your Name", time: "8:30 AM" },
+  "1102": { day: "dec10", title: "The Iron Giant", time: "10:25 AM" },
+  "1103": { day: "dec10", title: "Spider-Man: Brand New Day", time: "12:30 PM" },
+  "1104": { day: "dec10", title: "Toy Story 5", time: "2:35 PM" },
+  "1205": { day: "dec11", title: "The Wild Robot", time: "8:30 AM" },
+  "1206": { day: "dec11", title: "Swapped", time: "10:20 AM" },
+  "1207": { day: "dec11", title: "Wish Dragon", time: "1:00 PM" },
+  "1208": { day: "dec11", title: "Spirited Away", time: "2:45 PM" }
+};
+
 async function ensureTicketTable(env) {
   // Existing deployments must run migrations/ticket_soft_delete_migration.sql once.
   // Do not run ALTER TABLE on every request.
@@ -528,7 +539,7 @@ async function ensureTicketTable(env) {
       title TEXT NOT NULL,
       show_date TEXT NOT NULL,
       show_time TEXT NOT NULL,
-      qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 10),
+      qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 30),
       ticket_type TEXT NOT NULL,
       total INTEGER NOT NULL,
       created_at TEXT NOT NULL,
@@ -560,7 +571,8 @@ async function handleTickets(request, env, url) {
     await ensureTicketTable(env);
     const path = url.pathname;
 
-    // Public stock only counts tickets that have not been soft-deleted.
+    // Public stock format matches the current index.html: { capacity, sold }.
+    // Only active tickets count; tickets in the admin trash release capacity.
     if (path === "/api/tickets/stock") {
       if (request.method !== "GET") return json(405, { error: "Method not allowed" });
       const rows = await env.DB.prepare(
@@ -571,6 +583,34 @@ async function handleTickets(request, env, url) {
         sold[row.day_key + ":" + row.movie_id] = Number(row.sold) || 0;
       });
       return json(200, { capacity: 30, sold: sold });
+    }
+
+    // The current page prompts for ADMIN_TOKEN when resetting the booth inventory.
+    // Keep compatibility with the site's existing Admin session token as a fallback.
+    if (path === "/api/tickets/reset" && request.method === "POST") {
+      const supplied = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+      let authorized = !!env.ADMIN_TOKEN && supplied === String(env.ADMIN_TOKEN).trim();
+      let actor = "booth-admin";
+      if (!authorized && supplied) {
+        const admin = await requireAdmin(request, env);
+        if (!admin.error) {
+          authorized = true;
+          actor = admin.username || "site-admin";
+        }
+      }
+      if (!authorized) return json(401, { error: "Unauthorized. Enter the valid booth admin token." });
+
+      const now = new Date().toISOString();
+      const active = await env.DB.prepare(
+        "SELECT code FROM movie_tickets WHERE deleted_at IS NULL"
+      ).all();
+      await env.DB.prepare(
+        "UPDATE movie_tickets SET deleted_at = ?, deleted_by = ? WHERE deleted_at IS NULL"
+      ).bind(now, actor).run();
+      for (const row of active.results || []) {
+        await ticketAudit(env, row.code, actor, "reset", "Ticket deactivated during full inventory reset");
+      }
+      return json(200, { ok: true, reset: true });
     }
 
     // Admin routes use the site's existing users.session_token auth and requireAdmin().
@@ -642,21 +682,28 @@ async function handleTickets(request, env, url) {
     }
 
     const body = await request.json().catch(function () { return {}; });
+    // index.html sends only day, movieId, date, qty, and tier key ("standard"/"snack").
+    // Title, showtime, and price are taken from this server-side allowlist.
     const day = String(body.day || "").trim().slice(0, 20);
     const movieId = String(body.movieId || "").trim().slice(0, 80);
-    const title = String(body.title || "").trim().slice(0, 120);
+    const movie = TICKET_MOVIES[movieId];
     const qty = Number(body.qty);
-    const type = String(body.type || "Standard");
-    const total = Number(body.total);
-    const date = String(body.date || "").slice(0, 40);
-    const time = String(body.time || "").slice(0, 40);
-    if (!day || !movieId || !title) return json(400, { error: "Missing ticket details" });
-    if (!Number.isInteger(qty) || qty < 1 || qty > 10) return json(400, { error: "Quantity must be between 1 and 10" });
-    if (!["Standard", "Snack Pack"].includes(type)) return json(400, { error: "Invalid ticket type" });
-    const expectedTotal = qty * (type === "Snack Pack" ? 40 : 30);
-    if (!Number.isFinite(total) || total !== expectedTotal) return json(400, { error: "Ticket total does not match quantity and ticket type" });
+    const typeKey = String(body.type || "standard").trim().toLowerCase();
+    const type = typeKey === "snack" ? "Snack Pack" : "Standard";
+    const date = String(body.date || "").trim();
+    if (!movie || day !== movie.day) return json(400, { error: "Invalid movie selection." });
+    if (!Number.isInteger(qty) || qty < 1 || qty > 30) {
+      return json(400, { error: "Quantity must be between 1 and 30." });
+    }
+    if (!["standard", "snack"].includes(typeKey)) return json(400, { error: "Invalid ticket type." });
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return json(400, { error: "Invalid show date." });
 
+    const unitPrice = typeKey === "snack" ? 40 : 30;
+    const total = qty * unitPrice;
     const ticketCode = "MMC-" + crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase();
+
+    // A single conditional INSERT checks current active bookings and inserts
+    // atomically, preventing simultaneous orders from exceeding 30 tickets.
     const result = await env.DB.prepare(`
       INSERT INTO movie_tickets
         (code, day_key, movie_id, title, show_date, show_time, qty, ticket_type, total, created_at, deleted_at, deleted_by)
@@ -665,12 +712,19 @@ async function handleTickets(request, env, url) {
         SELECT SUM(qty) FROM movie_tickets
         WHERE day_key = ? AND movie_id = ? AND deleted_at IS NULL
       ), 0) + ? <= 30
-    `).bind(ticketCode, day, movieId, title, date, time, qty, type, total, new Date().toISOString(), day, movieId, qty).run();
+    `).bind(
+      ticketCode, day, movieId, movie.title, date, movie.time, qty, type,
+      total, new Date().toISOString(), day, movieId, qty
+    ).run();
 
     if (!result.meta || result.meta.changes !== 1) {
-      return json(409, { error: "Not enough seats left for this show" });
+      return json(409, { error: "Sorry, there are not enough tickets left for that movie." });
     }
-    return json(201, { code: ticketCode, verify_url: "/movie.html?ticket=" + encodeURIComponent(ticketCode) });
+
+    return json(201, {
+      code: ticketCode,
+      verify_url: "/?ticket=" + encodeURIComponent(ticketCode)
+    });
   } catch (error) {
     console.error("Movie ticket API error:", error && error.message);
     return json(500, { error: "Ticket service failed. No ticket was issued." });

@@ -1,57 +1,55 @@
-# Multimedia Club movie ticket D1 upgrade
+# Multimedia Club — integrated Cloudflare ticket system
 
-This bundle is a code update for the Worker source you uploaded. It has **not** been deployed or tested against your live D1 database.
+This package keeps your existing full-site Worker (TTS, chat, members, announcements, events, push notifications, and other API routes) and adds a ticket API compatible with the current `index.html` movie booth page.
 
-## What's included
-- `worker.js`: your existing Worker routes preserved, with upgraded movie-ticket routes and an account-session security fix.
-- `schema.sql`: fresh-install reference schema.
-- `migrations/ticket_soft_delete_migration.sql`: run ONCE on the existing `multimedia` D1 database.
-- `admin.html`: private ticket-management page using the existing users/session-token authentication.
-- `FRONTEND_PATCH.md`: exact changes to the existing movie-booth HTML.
-- `wrangler.example.toml`: based on the config you supplied.
+## Files
+- `index.html` — current movie booth page with server-confirmed ticket ordering
+- `worker.js` — your existing site Worker, updated with the compatible movie ticket endpoints
+- `schema.sql` — D1 tables for ticket records and ticket audit history
 
-## Before deploying
-1. Back up the `multimedia` D1 database.
-2. Check that `movie_tickets` exists. Your current Worker creates it lazily on a ticket API request.
-3. Run `migrations/ticket_soft_delete_migration.sql` once against the **remote** `multimedia` database. Do not rerun the `ALTER TABLE` lines after they succeed.
-4. Replace the deployed `worker.js` with this merged file, or merge its ticket-specific changes into your current source if your local file has newer changes.
-5. Copy `admin.html` into `public/` so it is served by the existing `[assets]` configuration.
-6. Apply `FRONTEND_PATCH.md` to the existing movie page.
-7. Deploy and test in a controlled way before selling tickets.
+## What was changed in the Worker
+- Preserves the existing Worker routes and features.
+- `GET /api/tickets/stock` returns `{ capacity, sold }`, matching the page.
+- `POST /api/tickets` accepts the exact fields sent by the page: `day`, `movieId`, `date`, `qty`, and `type` (`standard` or `snack`).
+- Movie title and showtime are validated and supplied by the Worker, not trusted from the browser.
+- Prices are calculated server-side: Standard = ₱30; Snack Pack = ₱40.
+- Successful orders are stored in D1 and generate a ticket code used by the QR lookup route.
+- The database checks current active orders before inserting, so a show cannot exceed 30 tickets, including simultaneous booking attempts.
+- `GET /api/tickets/{code}` verifies the QR ticket.
+- `POST /api/tickets/reset` is compatible with the page's admin-token prompt. It soft-deletes active tickets, releasing the sold count while retaining ticket history. It accepts `ADMIN_TOKEN`; it can also accept a valid existing site Admin session token.
+- Existing `/api/admin/tickets` management routes (active list, trash, audit, delete, restore) remain available.
 
-## Existing authentication used by admin
-The admin page uses the site's existing `POST /api/accounts` username/password-hash login and the `users.session_token` token checked by `requireAdmin()`. It does not create a separate hardcoded password. Only `Admin`, `Developer`, and `Owner` can manage tickets. Existing account rows must have their correct roles.
+## Cloudflare setup
 
-The Worker update also closes a serious issue in the existing `/api/accounts` `action: "session"` branch: it previously replaced the password hash of an existing account without checking the submitted password. The updated branch verifies the existing password hash before issuing a session.
+1. Keep your existing Cloudflare Worker and its existing bindings/secrets. Use this updated `worker.js` as the Worker entry point; do **not** replace it with a separate minimal ticket-only Worker, or the rest of your site API routes would be lost.
+2. Make sure the Worker has a D1 binding named `DB` pointing to your site's D1 database.
+3. Run `schema.sql` against that same D1 database:
+   `npx wrangler d1 execute YOUR_DATABASE_NAME --remote --file=./schema.sql`
+4. Set a secret for the booth reset prompt:
+   `npx wrangler secret put ADMIN_TOKEN`
+   Enter a long private value. The same value is entered when the page asks for the booth admin token.
+5. Deploy the updated Worker and keep the existing static-assets configuration/routes.
 
-## Ticket behavior
-- `POST /api/tickets` inserts the ticket into D1 or returns an error; no ticket code is returned on failed insert.
-- `GET /api/tickets/stock` counts only active (not trashed) tickets.
-- `GET /api/tickets/{code}` returns only active tickets.
-- `GET /api/admin/tickets?view=active|trash` lists records for an authenticated admin.
-- `POST /api/admin/tickets/{code}/delete` soft-deletes a ticket and invalidates its QR.
-- `POST /api/admin/tickets/{code}/restore` restores it only if that show remains within 30 active seats.
-- `GET /api/admin/tickets/audit` lists recent delete/restore actions.
-- Deleted tickets remain in D1; this bundle does not permanently erase records.
+Your current Worker uses additional secrets and bindings for its other features (for example TTS, OneSignal, VAPID, and site sessions). Keep those existing settings unchanged.
 
-## Important checks
-- The Worker currently allows at most 10 tickets per booking and 30 active tickets per `(day_key, movie_id)`.
-- Prices are validated server-side as ₱30 for `Standard` and ₱40 for `Snack Pack`, matching the HTML you supplied.
-- This keeps the existing database table `movie_tickets`; it does not replace the site's other D1 tables.
-- The Wrangler config already binds D1 as `DB` with database name `multimedia`, so do not add a second binding.
-- Existing `TTS_API_KEY`, chat keys, OneSignal keys, VAPID keys, and other secrets are not included in this bundle and should remain configured in Cloudflare.
-- The Worker uses the existing `requireAdmin()` auth system; the browser must not be given a service key or D1 credentials.
+## Movie configuration
 
-## Staging test checklist
-1. Open the movie page and check `/api/tickets/stock`.
-2. Book one Standard ticket. Confirm a `movie_tickets` row exists in D1 and the returned QR code verifies.
-3. Try a booking with invalid quantity/type/total; it should be rejected.
-4. Sign in at `/admin.html` using a test Admin/Developer/Owner account.
-5. Move the test ticket to Trash. Confirm stock decreases and its QR endpoint returns 404.
-6. Restore it. Confirm stock increases and its QR verifies again.
-7. Fill a show to 30 active tickets and confirm an additional booking is rejected.
-8. Try restoring a trashed ticket when capacity is already full; it should return 409.
-9. Confirm the audit log records delete/restore.
-10. Check all other site features (TTS, chat, events, announcements, membership, push notifications) still work.
+The Worker movie allowlist currently matches the `DAYS` array in the supplied `index.html`:
+- `dec10`: 1101 Your Name; 1102 The Iron Giant; 1103 Spider-Man: Brand New Day; 1104 Toy Story 5
+- `dec11`: 1205 The Wild Robot; 1206 Swapped; 1207 Wish Dragon; 1208 Spirited Away
 
-Do not claim this is live until these tests pass on your deployed Worker and D1 database.
+If you edit movie IDs, dates, titles, or showtimes in `index.html`, update `TICKET_MOVIES` in `worker.js` to match.
+
+## Existing database warning
+
+`CREATE TABLE IF NOT EXISTS` does not add missing columns to a table that already exists. If your D1 database already has an older `movie_tickets` table, check that it includes `deleted_at` and `deleted_by` before deploying this version. Add those columns only if they are missing.
+
+## Test before opening the booth
+
+1. Open the page in two different browsers/devices.
+2. Place an order in the first browser and confirm the sold count updates in the second.
+3. Try ordering the remaining capacity and confirm an extra order is rejected.
+4. Scan a generated QR ticket and confirm its details load.
+5. Test reset with the private `ADMIN_TOKEN` and confirm the sold count returns to zero.
+
+Orders reserve ticket inventory; payment is still handled at the booth counter.

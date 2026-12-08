@@ -2883,6 +2883,10 @@
        While on ?admin=1, type the letters R E S E T
        (quickly, within ~2 seconds, not inside an input)
        → it triggers the same reset.
+
+     Quick reset (works everywhere):
+       Press  Ctrl + Shift + 1  (⌘ + Shift + 1 on Mac)
+       → fires the same reset from any page state.
   */
   async function resetAllSeats() {
     if (!confirm('Reset ALL seats back to 30 for every movie?\n\nThis cannot be undone.')) return;
@@ -2964,6 +2968,34 @@
 
       clearTimeout(timeoutId);
       timeoutId = setTimeout(() => { buffer = []; }, 2000);
+    });
+  }
+
+  /* =========================================================
+     QUICK RESET SHORTCUT  (Ctrl + Shift + 1  /  ⌘ + Shift + 1)
+     =========================================================
+     Press Ctrl + Shift + 1  (⌘ + Shift + 1 on Mac)
+     from anywhere on the page → same confirm + reset as the
+     admin button. Works with or without ?admin=1, because it's
+     an emergency "give me all 30 seats back" shortcut.
+  */
+  function setupQuickResetShortcut() {
+    if (setupQuickResetShortcut.done) return;
+    setupQuickResetShortcut.done = true;
+
+    document.addEventListener('keydown', (e) => {
+      // Ignore if typing in a real input/textarea/contenteditable
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target.isContentEditable) return;
+
+      // Ctrl + Shift + 1  (also ⌘ + Shift + 1 on Mac)
+      const isDigit1 = e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1';
+      const isModifier = e.ctrlKey || e.metaKey;
+
+      if (isModifier && e.shiftKey && isDigit1) {
+        e.preventDefault();
+        resetAllSeats();
+      }
     });
   }
 
@@ -3318,6 +3350,7 @@
   renderQR(0);
   ticket.style.transform = 'translateY(100%)';
   maybeShowAdminReset();
+  setupQuickResetShortcut();   // ⭐ Ctrl/Cmd + Shift + 1 works everywhere
 
   const scanned = new URLSearchParams(location.search).get('ticket');
   if (scanned) {

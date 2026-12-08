@@ -2878,6 +2878,11 @@
        2. A small "Reset seats" button appears in the header
        3. Click it → confirms → clears all sold counts
           (also tries to call /api/tickets/reset if a backend exists)
+
+     Secret code sequence (bonus):
+       While on ?admin=1, type the letters R E S E T
+       (quickly, within ~2 seconds, not inside an input)
+       → it triggers the same reset.
   */
   async function resetAllSeats() {
     if (!confirm('Reset ALL seats back to 30 for every movie?\n\nThis cannot be undone.')) return;
@@ -2921,6 +2926,45 @@
     `;
     btn.addEventListener('click', resetAllSeats);
     nav.appendChild(btn);
+
+    // Secret keyboard sequence: type "RESET"
+    setupResetSequence();
+  }
+
+  /**
+   * Bonus admin shortcut: while the page is opened with ?admin=1,
+   * typing R E S E T (within ~2 seconds, outside any input) triggers
+   * the same reset as the header button.
+   */
+  function setupResetSequence() {
+    if (setupResetSequence.done) return;
+    setupResetSequence.done = true;
+
+    const SEQUENCE = ['r', 'e', 's', 'e', 't'];
+    let buffer = [];
+    let timeoutId = null;
+
+    document.addEventListener('keydown', (e) => {
+      // Ignore if typing in a real input/textarea
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target.isContentEditable) return;
+
+      const key = e.key.toLowerCase();
+      if (!key || key.length !== 1) return; // only single letters
+
+      buffer.push(key);
+      if (buffer.length > SEQUENCE.length) buffer.shift();
+
+      if (buffer.join('') === SEQUENCE.join('')) {
+        buffer = [];
+        clearTimeout(timeoutId);
+        resetAllSeats();
+        return;
+      }
+
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => { buffer = []; }, 2000);
+    });
   }
 
   /* =========================================================

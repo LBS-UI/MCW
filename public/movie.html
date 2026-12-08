@@ -1510,6 +1510,15 @@
   }
   .t-foot b { color: #131208; }
 
+  .t-addr {
+    width: 100%;
+    margin-top: 4px;
+    text-align: center;
+    font: 700 clamp(5.5px, calc(var(--ticket-w) * .025), 7.4px)/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .04em;
+    color: #8d8972;
+  }
+
   .printer {
     position: absolute;
     left: 50%;
@@ -2049,6 +2058,7 @@
         <div class="t-note">📸 SCREENSHOT THIS TICKET · SHOW AT COUNTER</div>
 
         <div class="t-foot" id="tFoot">PAY AT THE COUNTER</div>
+        <div class="t-addr" id="tAddr">Otero Avenue, Barangay Mabayuan, Olongapo City, 2200 Zambales</div>
       </div>
     </div>
 
@@ -2084,6 +2094,7 @@
         <div class="nr"><span>Showtime</span><b id="noticeTime">—</b></div>
         <div class="nr"><span>Tickets</span><b id="noticeQty">—</b></div>
         <div class="nr"><span>One-time code</span><b class="nr-code" id="noticeCode">—</b></div>
+        <div class="nr"><span>Venue</span><b id="noticeAddr">Otero Avenue, Barangay Mabayuan, Olongapo City, 2200 Zambales</b></div>
       </div>
 
       <button class="btn primary" id="noticeOk">Got it — I'll screenshot</button>

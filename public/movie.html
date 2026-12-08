@@ -1969,7 +1969,7 @@
 
       <div class="field">
         <label>Showtime</label>
-        <p class="step-sub" style="margin:0">Fixed showtime · 1:30 PM</p>
+        <p class="step-sub" id="sumTime" style="margin:0">—</p>
       </div>
 
       <div class="field">
@@ -2175,16 +2175,16 @@
           id: 'p1',
           img: 'movie-images/poster 1.jpg',
           movies: [
-            { id: '1101', title: 'Your Name',      genre: 'Anime · Fantasy · Romance', rating: 'PG', runtime: '1h 46m', hue: 220, emoji: '🌠' },
-            { id: '1102', title: 'The Iron Giant', genre: 'Animation · Sci-Fi',        rating: 'PG', runtime: '1h 26m', hue: 30,  emoji: '🤖' }
+            { id: '1101', title: 'Your Name',      genre: 'Anime · Fantasy · Romance', rating: 'PG',   runtime: '1h 47m', time: '8:30 AM',  timeRange: '8:30 AM – 10:17 AM',  hue: 220, emoji: '🌠' },
+            { id: '1102', title: 'The Iron Giant', genre: 'Animation · Sci-Fi',        rating: 'PG',   runtime: '1h 26m', time: '10:25 AM', timeRange: '10:25 AM – 11:51 AM', hue: 30,  emoji: '🤖' }
           ]
         },
         {
           id: 'p2',
           img: 'movie-images/poster 2.jpg',
           movies: [
-            { id: '1103', title: 'Spirited Away',  genre: 'Anime · Fantasy',        rating: 'PG', runtime: '2h 05m', hue: 350, emoji: '🐉' },
-            { id: '1104', title: 'The Wild Robot', genre: 'Animation · Adventure',  rating: 'PG', runtime: '1h 42m', hue: 150, emoji: '🦆' }
+            { id: '1103', title: 'Spider-Man: Brand New Day', genre: 'Action · Superhero', rating: 'PG-13', runtime: '1h 55m', time: '12:30 PM', timeRange: '12:30 PM – 2:25 PM', hue: 0,  emoji: '🕷️' },
+            { id: '1104', title: 'Toy Story 5',              genre: 'Animation · Comedy',  rating: 'G',     runtime: '1h 42m', time: '2:35 PM',  timeRange: '2:35 PM – 4:17 PM',  hue: 45, emoji: '🤠' }
           ]
         }
       ]
@@ -2199,24 +2199,32 @@
           id: 'p3',
           img: 'movie-images/poster 3.jpg',
           movies: [
-            { id: '1205', title: 'Iron Garden', genre: 'Fantasy · Adventure', rating: 'PG', runtime: '2h 20m', hue: 140, emoji: '🌿' },
-            { id: '1206', title: 'Static',      genre: 'Horror',              rating: 'R',  runtime: '1h 39m', hue: 0,   emoji: '📺' }
+            { id: '1205', title: 'The Wild Robot', genre: 'Animation · Adventure', rating: 'PG', runtime: '1h 42m', time: '8:30 AM',  timeRange: '8:30 AM – 10:12 AM',  hue: 150, emoji: '🤖' },
+            { id: '1206', title: 'Swapped',        genre: 'Animation · Comedy',    rating: 'PG', runtime: '1h 42m', time: '10:20 AM', timeRange: '10:20 AM – 12:02 PM', hue: 200, emoji: '🦊' }
           ]
         },
         {
           id: 'p4',
           img: 'movie-images/poster 4.jpg',
           movies: [
-            { id: '1207', title: 'Solar Drift',  genre: 'Sci-Fi',        rating: 'PG-13', runtime: '1h 52m', hue: 45,  emoji: '☀️' },
-            { id: '1208', title: 'Velvet Alley', genre: 'Crime · Drama', rating: 'R',     runtime: '2h 08m', hue: 285, emoji: '🎷' }
+            { id: '1207', title: 'Wish Dragon',   genre: 'Animation · Fantasy', rating: 'PG', runtime: '1h 38m', time: '1:00 PM', timeRange: '1:00 PM – 2:38 PM', hue: 320, emoji: '🐉' },
+            { id: '1208', title: 'Spirited Away', genre: 'Anime · Fantasy',     rating: 'PG', runtime: '2h 05m', time: '2:45 PM', timeRange: '2:45 PM – 4:49 PM', hue: 350, emoji: '👻' }
           ]
         }
       ]
     }
   ];
 
-  const dayMovies = (day) =>
-    day.posters ? day.posters.flatMap((p) => p.movies) : day.movies;
+  const dayMovies = (day) => {
+    const list = day.posters ? day.posters.flatMap((p) => p.movies) : (day.movies || []);
+    // Unique by id so the same movie on multiple posters isn't counted twice
+    const seen = new Set();
+    return list.filter((m) => {
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
+  };
 
   /* =========================================================
      STATE
@@ -2680,6 +2688,7 @@
     $('pickList').innerHTML = poster.movies.map((m) => {
       const left = remaining(day.key, m.id);
       const out = left <= 0;
+      const showTime = m.timeRange || m.time || FIXED_TIME;
 
       return `
         <button class="pick" type="button" data-id="${m.id}" ${out ? 'disabled' : ''}>
@@ -2690,6 +2699,7 @@
           <div class="pick-text">
             <b>${m.title}</b>
             <small>${m.genre} · ${m.runtime} · ${m.rating}</small>
+            <small>Showtime · ${showTime}</small>
             <small class="pick-seats${out ? ' out' : ''}">${out ? 'Sold out' : left + ' seats left'}</small>
           </div>
           <span class="pay-arrow">${out ? '' : '→'}</span>
@@ -2724,7 +2734,7 @@
 
     state.day = day;
     state.movie = movie;
-    state.time = FIXED_TIME;
+    state.time = movie.time || FIXED_TIME;
     state.tier = 'standard';
     state.qty = 1;
     state.maxQty = Math.min(MAX_PER_MOVIE, left);
@@ -2738,6 +2748,7 @@
     $('sumDay').textContent = day.label;
     $('sumTitle').textContent = movie.title;
     $('sumMeta').textContent = `${movie.genre} · ${movie.runtime} · ${movie.rating}`;
+    $('sumTime').textContent = movie.timeRange || state.time;
 
     $('changeMovie').hidden = !state.fromPoster;
 
@@ -3181,7 +3192,7 @@
     $('tTitle').textContent  = m.title;
     $('tMovie').textContent  = '#' + m.id;
     $('tDate').textContent   = fmtLong(state.day.date);
-    $('tTime').textContent   = state.time;
+    $('tTime').textContent   = m.timeRange || state.time;
     $('tQty').textContent    = state.qty + (state.qty === 1 ? ' person' : ' people');
     $('tType').textContent   = tier.label;
     $('tCode').textContent   = state.code;
@@ -3233,7 +3244,7 @@
     $('noticeMovie').textContent    = m.title;
     $('noticeMovieRow').textContent = m.title;
     $('noticeDate').textContent     = fmtLong(state.day.date);
-    $('noticeTime').textContent     = state.time;
+    $('noticeTime').textContent     = m.timeRange || state.time;
     $('noticeQty').textContent      = state.qty + ' × ' + tier.label;
     $('noticeCode').textContent     = state.code;
 

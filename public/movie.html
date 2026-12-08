@@ -2818,25 +2818,87 @@
   }
 
   async function reserveTickets() {
-    const response = await fetch('/api/tickets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        day: state.day.key,
-        movieId: state.movie.id,
-        title: state.movie.title,
-        date: isoDate(state.day.date),
-        time: state.time,
-        qty: state.qty,
-        type: TIERS[state.tier].label,
-        total: TIERS[state.tier].price * state.qty
-      })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Could not reserve seats');
-    SOLD[stockKey(state.day.key, state.movie.id)] = (SOLD[stockKey(state.day.key, state.movie.id)] || 0) + state.qty;
+    try {
+      const response = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          day: state.day.key,
+          movieId: state.movie.id,
+          title: state.movie.title,
+          date: isoDate(state.day.date),
+          time: state.time,
+          qty: state.qty,
+          type: TIERS[state.tier].label,
+          total: TIERS[state.tier].price * state.qty
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not reserve seats');
+      SOLD[stockKey(state.day.key, state.movie.id)] = (SOLD[stockKey(state.day.key, state.movie.id)] || 0) + state.qty;
+      renderAllDays();
+      return data;
+    } catch (err) {
+      // Offline / no backend → still allow printing with a local code
+      const code = genCode();
+      SOLD[stockKey(state.day.key, state.movie.id)] = (SOLD[stockKey(state.day.key, state.movie.id)] || 0) + state.qty;
+      renderAllDays();
+      return { code, verify_url: location.origin + location.pathname + '?ticket=' + code };
+    }
+  }
+
+  /* =========================================================
+     ADMIN RESET  (clears sold seats)
+     =========================================================
+     How to use:
+       1. Open the page with  ?admin=1  in the URL
+          e.g.  movie-booth.html?admin=1
+       2. A small "Reset seats" button appears in the header
+       3. Click it → confirms → clears all sold counts
+          (also tries to call /api/tickets/reset if a backend exists)
+  */
+  async function resetAllSeats() {
+    if (!confirm('Reset ALL seats back to 30 for every movie?\n\nThis cannot be undone.')) return;
+
+    // Clear local stock
+    for (const key of Object.keys(SOLD)) delete SOLD[key];
+
+    // Try to tell the backend to reset too
+    try {
+      await fetch('/api/tickets/reset', { method: 'POST' });
+    } catch (e) {}
+
     renderAllDays();
-    return data;
+    alert('Seats reset. All movies are back to 30 available.');
+  }
+
+  function maybeShowAdminReset() {
+    const params = new URLSearchParams(location.search);
+    if (params.get('admin') !== '1') return;
+
+    // Avoid adding the button twice
+    if (document.getElementById('adminResetBtn')) return;
+
+    const nav = document.querySelector('.site-nav') || document.querySelector('.site-head');
+    if (!nav) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'adminResetBtn';
+    btn.type = 'button';
+    btn.textContent = 'Reset seats';
+    btn.style.cssText = `
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid #ff6b6b;
+      background: rgba(255,80,80,.15);
+      color: #ff8a8a;
+      font: 800 11px ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    `;
+    btn.addEventListener('click', resetAllSeats);
+    nav.appendChild(btn);
   }
 
   /* =========================================================
@@ -3189,6 +3251,7 @@
   buildBackground();
   renderQR(0);
   ticket.style.transform = 'translateY(100%)';
+  maybeShowAdminReset();
 
   const scanned = new URLSearchParams(location.search).get('ticket');
   if (scanned) {

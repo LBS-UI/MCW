@@ -263,8 +263,21 @@
     transform: scale(1.04);
     transition: transform 12s linear;
     will-change: transform;
+    background: #07070a; /* fallback while images load */
   }
   .bg-slide.on .bg-art { transform: scale(1.17); }
+
+  .bg-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
 
   .bg-art::after {
     content: attr(data-label);
@@ -2478,27 +2491,16 @@
   });
 
   /* =========================================================
-     FULL-PAGE BACKGROUND SLIDESHOW — "Movie 1" … "Movie 10"
+     FULL-PAGE BACKGROUND SLIDESHOW — movie 1.jpg … movie 8.jpg
      ========================================================= */
 
-  const BG_MS    = 4600;
-  const BG_COUNT = 10;
-  const BG_HUES  = [220, 30, 350, 150, 265, 0, 45, 285, 195, 120];
+  const BG_MS    = 1000;   // switch every 1 second
+  const BG_COUNT = 8;      // movie 1.jpg → movie 8.jpg
 
   let bgItems = [];
   let bgSlides = [];
   let bgIndex = 0;
   let bgTimer = null;
-
-  function bgGradient(hue) {
-    const h2 = (hue + 45) % 360;
-    const h3 = (hue + 320) % 360;
-    return `
-      radial-gradient(115% 88% at 50% -4%, hsl(${hue} 70% 44% / .92), transparent 62%),
-      radial-gradient(95% 80% at 88% 92%, hsl(${h2} 72% 38% / .74), transparent 58%),
-      radial-gradient(85% 72% at 8% 82%, hsl(${h3} 66% 32% / .62), transparent 60%),
-      linear-gradient(165deg, hsl(${hue} 44% 15%) 0%, #07070a 88%)`;
-  }
 
   function buildBackground() {
     bgItems = [];
@@ -2506,14 +2508,20 @@
     for (let i = 0; i < BG_COUNT; i++) {
       bgItems.push({
         label: 'Movie ' + (i + 1),
-        hue: BG_HUES[i % BG_HUES.length]
+        src: 'movie ' + (i + 1) + '.jpg'   // expects "movie 1.jpg" … "movie 8.jpg"
       });
     }
 
     bgStage.innerHTML = bgItems.map((item, i) => `
       <div class="bg-slide${i === 0 ? ' on' : ''}">
-        <div class="bg-art" data-label="${item.label}"
-             style="background:${bgGradient(item.hue)}"></div>
+        <div class="bg-art" data-label="${item.label}">
+          <img class="bg-img"
+               src="${encodeURI(item.src)}"
+               alt=""
+               loading="${i < 2 ? 'eager' : 'lazy'}"
+               draggable="false"
+               onerror="this.style.display='none'">
+        </div>
       </div>
     `).join('');
 

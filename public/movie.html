@@ -801,7 +801,7 @@
     }
   }
 
-  /* ================= MOVIE CARD (Day 2) ================= */
+  /* ================= MOVIE CARD (fallback single-movie layout) ================= */
 
   .movie-card {
     background: var(--panel);
@@ -1875,7 +1875,7 @@
         with snacks and water for <b>₱40</b>. Every screening is capped at <b>30 tickets</b> —
         book early, bring your friends, and <b>pay at the counter</b>.
         <br><br>
-        <b>Dec 10 runs double features:</b> each A4 poster holds two films — tap it to choose yours.
+        <b>Both days run double features:</b> each A4 poster holds two films — tap it to choose yours.
       </p>
       <div class="hero-actions">
         <a class="btn primary hero-btn" href="#day-dec10">Browse Dec 10 →</a>
@@ -1914,7 +1914,7 @@
           <h2>December 11 <span class="day-pill">Day 2</span></h2>
           <div class="day-meta" id="meta-dec11"></div>
         </div>
-        <div class="movie-grid" id="grid-dec11"></div>
+        <div class="movie-grid poster-grid" id="grid-dec11"></div>
       </section>
 
     </div>
@@ -2116,19 +2116,23 @@
   /* =========================================================
      ⭐ HOW TO USE YOUR OWN POSTER IMAGES ⭐
 
-     1) Create a folder called "images" next to this HTML file:
+     1) Create a folder called "movie-images" next to this HTML file:
 
           your-folder/
           ├── index.html
-          └── images/
+          └── movie-images/
               ├── poster 1.jpg
-              └── poster 2.jpg
+              ├── poster 2.jpg
+              ├── poster 3.jpg
+              └── poster 4.jpg
 
      2) In the DAYS array below, set each poster's `img` field
         to the path of your image. Spaces are fine:
 
             img: 'movie-images/poster 1.jpg'
             img: 'movie-images/poster 2.jpg'
+            img: 'movie-images/poster 3.jpg'
+            img: 'movie-images/poster 4.jpg'
 
      3) If a file is missing or misnamed, the card quietly falls
         back to the built-in "Poster N" placeholder — nothing breaks.
@@ -2141,10 +2145,11 @@
       key: 'dec10',
       label: 'December 10',
       date: new Date(YEAR, 11, 10),
+      posterStart: 0,                     // labels start at "Poster 1"
       posters: [
         {
           id: 'p1',
-          img: 'movie-images/poster 1.jpg',        // ← your first poster image
+          img: 'movie-images/poster 1.jpg',
           movies: [
             { id: '1101', title: 'Your Name',      genre: 'Anime · Fantasy · Romance', rating: 'PG', runtime: '1h 46m', hue: 220, emoji: '🌠' },
             { id: '1102', title: 'The Iron Giant', genre: 'Animation · Sci-Fi',        rating: 'PG', runtime: '1h 26m', hue: 30,  emoji: '🤖' }
@@ -2152,7 +2157,7 @@
         },
         {
           id: 'p2',
-          img: 'movie-images/poster 2.jpg',        // ← your second poster image
+          img: 'movie-images/poster 2.jpg',
           movies: [
             { id: '1103', title: 'Spirited Away',  genre: 'Anime · Fantasy',        rating: 'PG', runtime: '2h 05m', hue: 350, emoji: '🐉' },
             { id: '1104', title: 'The Wild Robot', genre: 'Animation · Adventure',  rating: 'PG', runtime: '1h 42m', hue: 150, emoji: '🦆' }
@@ -2164,11 +2169,24 @@
       key: 'dec11',
       label: 'December 11',
       date: new Date(YEAR, 11, 11),
-      movies: [
-        { id: '1205', title: 'Iron Garden',   genre: 'Fantasy · Adventure', rating: 'PG',    runtime: '2h 20m', hue: 140, emoji: '🌿' },
-        { id: '1206', title: 'Static',        genre: 'Horror',              rating: 'R',     runtime: '1h 39m', hue: 0,   emoji: '📺' },
-        { id: '1207', title: 'Solar Drift',   genre: 'Sci-Fi',              rating: 'PG-13', runtime: '1h 52m', hue: 45,  emoji: '☀️' },
-        { id: '1208', title: 'Velvet Alley',  genre: 'Crime · Drama',       rating: 'R',     runtime: '2h 08m', hue: 285, emoji: '🎷' }
+      posterStart: 2,                     // labels continue as "Poster 3", "Poster 4"
+      posters: [
+        {
+          id: 'p3',
+          img: 'movie-images/poster 3.jpg',
+          movies: [
+            { id: '1205', title: 'Iron Garden', genre: 'Fantasy · Adventure', rating: 'PG', runtime: '2h 20m', hue: 140, emoji: '🌿' },
+            { id: '1206', title: 'Static',      genre: 'Horror',              rating: 'R',  runtime: '1h 39m', hue: 0,   emoji: '📺' }
+          ]
+        },
+        {
+          id: 'p4',
+          img: 'movie-images/poster 4.jpg',
+          movies: [
+            { id: '1207', title: 'Solar Drift',  genre: 'Sci-Fi',        rating: 'PG-13', runtime: '1h 52m', hue: 45,  emoji: '☀️' },
+            { id: '1208', title: 'Velvet Alley', genre: 'Crime · Drama', rating: 'R',     runtime: '2h 08m', hue: 285, emoji: '🎷' }
+          ]
+        }
       ]
     }
   ];
@@ -2332,12 +2350,11 @@
 
   /**
    * A4 double-feature poster with a real image thumbnail.
-   * @param {object} day
-   * @param {object} poster
-   * @param {number} idx zero-based → label "Poster 1", "Poster 2"…
+   * Uses day.posterStart so labels continue across days
+   * (Dec 10 → "Poster 1/2", Dec 11 → "Poster 3/4").
    */
   function renderPosterCard(day, poster, idx) {
-    const posterNo = idx + 1;
+    const posterNo = (day.posterStart || 0) + idx + 1;
     const label = 'Poster ' + posterNo;
 
     const films = poster.movies.map((m) => {
@@ -2435,7 +2452,6 @@
       };
 
       img.addEventListener('error', swap);
-      // Handles the case where the browser already tried & failed
       if (img.complete && img.naturalWidth === 0) swap();
     });
   }

@@ -2835,38 +2835,32 @@
       const response = await fetch('/api/tickets/stock');
       const data = await response.json();
       if (response.ok && data.sold) Object.assign(SOLD, data.sold);
-    } catch (e) {}
+    } catch (e) {
+      console.error('Could not load shared ticket inventory from Cloudflare D1:', e);
+    }
     renderAllDays();
   }
 
   async function reserveTickets() {
-    try {
-      const response = await fetch('/api/tickets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          day: state.day.key,
-          movieId: state.movie.id,
-          title: state.movie.title,
-          date: isoDate(state.day.date),
-          time: state.time,
-          qty: state.qty,
-          type: TIERS[state.tier].label,
-          total: TIERS[state.tier].price * state.qty
-        })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Could not reserve seats');
-      SOLD[stockKey(state.day.key, state.movie.id)] = (SOLD[stockKey(state.day.key, state.movie.id)] || 0) + state.qty;
-      renderAllDays();
-      return data;
-    } catch (err) {
-      // Offline / no backend → still allow printing with a local code
-      const code = genCode();
-      SOLD[stockKey(state.day.key, state.movie.id)] = (SOLD[stockKey(state.day.key, state.movie.id)] || 0) + state.qty;
-      renderAllDays();
-      return { code, verify_url: location.origin + location.pathname + '?ticket=' + code };
-    }
+    // A booking is only valid when Cloudflare confirms it.
+    // Never create an offline/local ticket that bypasses shared inventory.
+    const response = await fetch('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        day: state.day.key,
+        movieId: state.movie.id,
+        date: isoDate(state.day.date),
+        qty: state.qty,
+        type: state.tier
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not reserve tickets. Please try again.');
+    if (!data.code) throw new Error('The server did not return a ticket code.');
+
+    await loadStock();
+    return data;
   }
 
   /* =========================================================
@@ -2889,18 +2883,23 @@
        → fires the same reset from any page state.
   */
   async function resetAllSeats() {
-    if (!confirm('Reset ALL seats back to 30 for every movie?\n\nThis cannot be undone.')) return;
+    if (!confirm('Reset ALL movie ticket counts to zero sold?\\n\\nThis cannot be undone.')) return;
+    const token = prompt('Enter the booth admin token:');
+    if (!token) return;
 
-    // Clear local stock
-    for (const key of Object.keys(SOLD)) delete SOLD[key];
-
-    // Try to tell the backend to reset too
     try {
-      await fetch('/api/tickets/reset', { method: 'POST' });
-    } catch (e) {}
-
-    renderAllDays();
-    alert('Seats reset. All movies are back to 30 available.');
+      const response = await fetch('/api/tickets/reset', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Admin reset failed.');
+      for (const key of Object.keys(SOLD)) delete SOLD[key];
+      await loadStock();
+      alert('Ticket inventory has been reset.');
+    } catch (err) {
+      alert(err.message || 'Could not reset ticket inventory.');
+    }
   }
 
   function maybeShowAdminReset() {

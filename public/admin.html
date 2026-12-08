@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Movie Booth · Ticket Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--panel:#151516;--line:#343434;--yellow:#ffd400;--muted:#aaa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f5f5;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:36px auto;padding:0 16px}.brand{color:var(--yellow);font-weight:900;letter-spacing:.08em}
+h1{margin:.4rem 0 1.2rem;font-size:clamp(25px,5vw,38px)}h2{font-size:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+input,button,select{font:inherit;border-radius:9px;padding:10px 12px;border:1px solid var(--line);background:#101011;color:#fff}
+input{display:block;width:100%;margin:6px 0 12px}button{cursor:pointer;font-weight:750}button.primary{background:var(--yellow);color:#111;border-color:var(--yellow)}button.danger{border-color:#8b4a4a}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:0 0 auto}.hidden{display:none!important}.muted{color:var(--muted)}.status{min-height:1.4em;color:var(--yellow)}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--yellow)}
+.tablewrap{overflow:auto}.code{font-family:ui-monospace,monospace;word-break:break-word}.small{font-size:12px}.pill{border:1px solid #555;border-radius:99px;padding:3px 8px}
+</style></head>
+<body><main>
+<div class="brand">MULTIMEDIA CLUB · MOVIE BOOTH</div>
+<h1>Ticket records</h1>
+<p class="muted">Private management area. Sign in with an existing Multimedia Club Admin, Developer, or Owner account.</p>
+<section id="login" class="panel">
+<h2>Admin sign in</h2>
+<form id="loginForm"><label>Username or email<input id="username" autocomplete="username" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="primary" type="submit">Sign in</button></form><p id="loginStatus" class="status" role="status"></p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel row"><strong id="who"></strong><span class="muted">· D1-backed records</span><span style="flex:1"></span>
+<button data-view="active" class="primary">Active records</button><button data-view="trash">Trash</button><button id="auditBtn">Audit log</button><button id="logoutBtn">Log out</button></div>
+<div class="panel"><div class="row"><h2 id="listTitle">Active records</h2><span style="flex:1"></span><button id="refreshBtn">Refresh</button></div><p id="status" class="status" role="status"></p><div class="tablewrap"><table><thead><tr><th>Code</th><th>Movie / show</th><th>Qty / type</th><th>Total</th><th>Created</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="panel hidden" id="auditPanel"><h2>Recent ticket actions</h2><div class="tablewrap"><table><thead><tr><th>Time</th><th>Code</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead><tbody id="auditRows"></tbody></table></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let token='',currentView='active';
+async function hashPassword(value){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function api(path,options={}){const res=await fetch(path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||('Request failed ('+res.status+')'));return data}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginStatus').textContent='Signing in…';try{
+ const username=$('username').value.trim(),passwordHash=await hashPassword($('password').value);
+ const data=await api('/api/accounts',{method:'POST',body:JSON.stringify({username,passwordHash})});
+ if(!data.token||!data.user||!['Admin','Developer','Owner'].includes(data.user.role)){throw new Error('This page requires an Admin, Developer, or Owner account.')}
+ token=data.token;$('who').textContent=username+' · '+data.user.role;$('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('loginStatus').textContent='';await loadTickets();
+ }catch(err){$('loginStatus').textContent=err.message;$('password').value=''}});
+async function loadTickets(){try{const data=await api('/api/admin/tickets?view='+currentView);$('listTitle').textContent=currentView==='trash'?'Trash':'Active records';$('status').textContent=(data.tickets||[]).length+' record(s)';$('rows').innerHTML=(data.tickets||[]).map(t=>`<tr><td class="code">${esc(t.code)}<div class="small muted">${esc(t.day_key)} · ${esc(t.movie_id)}</div></td><td>${esc(t.title)}<div class="small muted">${esc(t.show_date)} · ${esc(t.show_time)}</div></td><td>${esc(t.qty)} × ${esc(t.ticket_type)}</td><td>₱${esc(t.total)}</td><td>${esc(t.created_at)}${t.deleted_at?'<div class="small muted">Deleted: '+esc(t.deleted_at)+'</div>':''}</td><td>${currentView==='active'?'<button class="danger" data-action="delete" data-code="'+esc(t.code)+'">Move to trash</button>':'<button class="primary" data-action="restore" data-code="'+esc(t.code)+'">Restore</button>'}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">No records in this view.</td></tr>';}catch(err){$('status').textContent=err.message}}
+$('rows').addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;const action=b.dataset.action,code=b.dataset.code;if(action==='delete'&&!confirm('Move '+code+' to trash? The QR will become invalid and capacity will be released.'))return;try{b.disabled=true;await api('/api/admin/tickets/'+encodeURIComponent(code)+'/'+action,{method:'POST',body:'{}'});$('status').textContent=action==='delete'?'Moved to trash.':'Ticket restored.';await loadTickets()}catch(err){$('status').textContent=err.message;b.disabled=false}});
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{currentView=b.dataset.view;$('auditPanel').classList.add('hidden');loadTickets()}));
+$('refreshBtn').addEventListener('click',loadTickets);
+$('auditBtn').addEventListener('click',async()=>{try{const data=await api('/api/admin/tickets/audit');$('auditPanel').classList.remove('hidden');$('auditRows').innerHTML=(data.audit||[]).map(a=>`<tr><td>${esc(a.created_at)}</td><td class="code">${esc(a.ticket_code)}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.detail)}</td></tr>`).join('')||'<tr><td colspan="5">No audit entries.</td></tr>'}catch(err){$('status').textContent=err.message}});
+$('logoutBtn').addEventListener('click',()=>{token='';$('dashboard').classList.add('hidden');$('login').classList.remove('hidden');$('password').value='';$('rows').innerHTML='';$('loginStatus').textContent='Signed out.'});
+</script></body></html>

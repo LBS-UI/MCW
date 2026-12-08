@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0a07"><title>Movie Booth Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0a07;--panel:#14130d;--line:#413d2b;--text:#f6f3e6;--muted:#b3ad97;--yellow:#ffd400;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}
+main{width:min(1200px,100%);margin:auto;padding:24px 16px 60px}h1,h2{margin:.2em 0 .6em}h1{color:var(--yellow)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+input,button,select{font:inherit;border-radius:9px;padding:10px 12px;border:1px solid var(--line);background:#090907;color:var(--text)}
+button{cursor:pointer}button.primary{background:var(--yellow);color:#111;border-color:var(--yellow);font-weight:700}button.danger{border-color:#8a3737;color:#ffb0b0}
+form{display:grid;gap:12px;max-width:420px}label{display:grid;gap:5px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:var(--muted)}.error{color:var(--red)}.success{color:var(--yellow)}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--yellow)}.actions{display:flex;gap:6px;flex-wrap:wrap}.hidden{display:none!important}
+</style></head>
+<body><main>
+<h1>🎟 Movie Booth Admin</h1><p class="muted">Private ticket records · Cloudflare D1</p>
+<section id="loginPanel" class="panel"><h2>Admin login</h2><form id="loginForm">
+<label>Username<input id="username" autocomplete="username" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="primary" type="submit">Sign in</button><p id="loginMessage" role="status"></p>
+</form></section>
+<section id="dashboard" class="hidden">
+<div class="panel toolbar"><strong id="who"></strong><button id="activeBtn" class="primary">Active records</button><button id="trashBtn">Trash / restore</button><button id="auditBtn">Audit history</button><button id="refreshBtn">Refresh</button><button id="logoutBtn">Log out</button></div>
+<div class="panel"><div class="toolbar"><h2 id="listTitle">Active records</h2><input id="search" placeholder="Search code, movie, date…" style="min-width:240px"></div><p id="status" class="muted" role="status"></p><div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let view='active',cache=[];
+async function api(path,opts={}){const r=await fetch(path,{credentials:'same-origin',...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||`Request failed (${r.status})`);return data}
+function message(el,s,cls=''){el.textContent=s;el.className=cls}
+async function checkSession(){try{const s=await api('/api/admin/session');if(s.authenticated){$('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('who').textContent='Signed in: '+s.username;await loadRecords()}else showLogin()}catch(e){showLogin();message($('loginMessage'),'Could not contact the Worker API: '+e.message,'error')}}
+function showLogin(){$('dashboard').classList.add('hidden');$('loginPanel').classList.remove('hidden')}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();message($('loginMessage'),'Signing in…');try{const s=await api('/api/admin/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});$('password').value='';$('who').textContent='Signed in: '+s.username;$('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');await loadRecords()}catch(e){message($('loginMessage'),e.message,'error')}});
+async function loadRecords(){try{if(view==='audit'){const d=await api('/api/admin/audit');cache=d.entries;renderAudit();return}const d=await api('/api/admin/tickets?view='+view);cache=d.tickets;renderTickets();}catch(e){message($('status'),e.message,'error')}}
+function renderTickets(){ $('listTitle').textContent=view==='trash'?'Trash / deleted records':'Active ticket records';$('thead').innerHTML='<tr><th>Code</th><th>Movie</th><th>Show date / time</th><th>Qty / type</th><th>Total</th><th>Created</th><th>Actions</th></tr>';const q=$('search').value.toLowerCase();const rows=cache.filter(t=>[t.code,t.title,t.show_date,t.show_time,t.ticket_type].join(' ').toLowerCase().includes(q));$('status').textContent=`${rows.length} shown · ${cache.length} loaded (maximum 500)`;$('tbody').innerHTML=rows.map(t=>`<tr><td><b>${esc(t.code)}</b><br><span class="muted">#${t.id}</span></td><td>${esc(t.title)}<br><span class="muted">${esc(t.day_key)} · ${esc(t.movie_id)}</span></td><td>${esc(t.show_date)}<br>${esc(t.show_time)}</td><td>${t.qty} × ${esc(t.ticket_type)}</td><td>₱${Number(t.total).toFixed(2)}</td><td>${esc(t.created_at)}${t.deleted_at?'<br><span class="muted">Deleted '+esc(t.deleted_at)+'</span>':''}</td><td><div class="actions">${view==='active'?`<button class="danger" data-action="delete" data-id="${t.id}">Move to trash</button>`:`<button class="primary" data-action="restore" data-id="${t.id}">Restore</button>`}</div></td></tr>`).join('')||'<tr><td colspan="7">No records found.</td></tr>'}
+function renderAudit(){ $('listTitle').textContent='Audit history';$('thead').innerHTML='<tr><th>When</th><th>Actor</th><th>Action</th><th>Ticket</th><th>Details</th></tr>';$('status').textContent=`${cache.length} audit entries (maximum 200)`;$('tbody').innerHTML=cache.map(a=>`<tr><td>${esc(a.created_at)}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.ticket_code||'—')} (#${a.ticket_id??'—'})</td><td>${esc(a.details||'')}</td></tr>`).join('')||'<tr><td colspan="5">No audit entries.</td></tr>'}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('tbody').addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;const action=b.dataset.action,id=b.dataset.id;if(action==='delete'&&!confirm('Move this ticket to trash? Its QR will stop verifying and its seats will become available.'))return;if(action==='restore'&&!confirm('Restore this ticket? It will only restore if enough seats remain.'))return;b.disabled=true;try{await api(`/api/admin/tickets/${id}/${action}`,{method:'POST',body:'{}'});await loadRecords()}catch(e){message($('status'),e.message,'error')}finally{b.disabled=false}});
+$('activeBtn').onclick=()=>{view='active';loadRecords()};$('trashBtn').onclick=()=>{view='trash';loadRecords()};$('auditBtn').onclick=()=>{view='audit';loadRecords()};$('refreshBtn').onclick=loadRecords;$('search').addEventListener('input',()=>view==='audit'?renderAudit():renderTickets());$('logoutBtn').onclick=async()=>{try{await api('/api/admin/logout',{method:'POST',body:'{}'})}finally{showLogin();message($('loginMessage'),'Signed out.','success')}};checkSession();
+</script></body></html>

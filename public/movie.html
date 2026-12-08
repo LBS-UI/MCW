@@ -1947,7 +1947,7 @@
 
       <div class="field">
         <label>Showtime</label>
-        <div class="chips" id="timeChips"></div>
+        <p class="step-sub" style="margin:0">Fixed showtime · 1:30 PM</p>
       </div>
 
       <div class="field">
@@ -2111,7 +2111,7 @@
     snack:    { label: 'Snack Pack', price: 40 }
   };
 
-  const SHOWTIMES = ['11:00 AM', '1:30 PM', '4:00 PM', '7:00 PM'];
+  const FIXED_TIME = '1:30 PM';
 
   /* =========================================================
      ⭐ HOW TO USE YOUR OWN POSTER IMAGES ⭐
@@ -2689,7 +2689,7 @@
 
     state.day = day;
     state.movie = movie;
-    state.time = SHOWTIMES[0];
+    state.time = FIXED_TIME;
     state.tier = 'standard';
     state.qty = 1;
     state.maxQty = Math.min(MAX_PER_MOVIE, left);
@@ -2707,7 +2707,6 @@
     $('changeMovie').hidden = !state.fromPoster;
 
     renderTiers();
-    renderTimeChips();
     renderQty();
     updateTotals();
 
@@ -2725,13 +2724,6 @@
     document.querySelectorAll('.tier').forEach((btn) => {
       btn.classList.toggle('on', btn.dataset.tier === state.tier);
     });
-  }
-
-  function renderTimeChips() {
-    $('timeChips').innerHTML = SHOWTIMES.map((t) => `
-      <button type="button" class="chip${t === state.time ? ' on' : ''}"
-              data-time="${t}">${t}</button>
-    `).join('');
   }
 
   function renderQty() {
@@ -2757,13 +2749,6 @@
     state.tier = btn.dataset.tier;
     renderTiers();
     updateTotals();
-  });
-
-  $('timeChips').addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-time]');
-    if (!chip) return;
-    state.time = chip.dataset.time;
-    renderTimeChips();
   });
 
   $('minus').addEventListener('click', () => {

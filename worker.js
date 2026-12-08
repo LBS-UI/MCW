@@ -781,8 +781,24 @@ export default {
     if (url.pathname.startsWith("/api/tickets")) return handleTickets(request, env, url);
     if (url.pathname.startsWith("/api/members")) return handleMembers(request, env, url);
     if (url.pathname.startsWith("/api/")) return json(request.method === "GET" ? 200 : 404, { error: "Unknown API route" });
+    
+    // Direct URL for the movie ticket admin dashboard.
+    // Uses the existing public/admin.html file.
+    if (
+      url.pathname === "/movie/admin.html" ||
+      url.pathname === "/movie/admin"
+    ) {
+      if (!env.ASSETS) {
+        return json(500, { error: "Static assets are not configured" });
+      }
+      return env.ASSETS.fetch(
+        new Request(new URL("/admin.html", request.url), request)
+      );
+    }
     if (url.pathname.startsWith("/member/") && env.ASSETS) {
-      return env.ASSETS.fetch(new Request(new URL("/member.html", request.url), request));
+      return env.ASSETS.fetch(
+        new Request(new URL("/member.html", request.url), request)
+      );
     }
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return json(404, { error: "Not found" });

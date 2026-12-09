@@ -480,13 +480,11 @@ async function handleAccounts(request, env) {
     const username = String(body.username || "").trim();
     const email = String(body.email || username).trim();
     if (!username || !body.passwordHash) return json(400, { error: "Missing account" });
-    const existing = await env.DB.prepare("SELECT id, username, email, role, password_hash FROM users WHERE username = ? OR email = ?").bind(username, email).first();
+    const existing = await env.DB.prepare("SELECT id, role FROM users WHERE username = ? OR email = ?").bind(username, email).first();
     const token = crypto.randomUUID();
     if (existing) {
-      // Never replace an existing account's password just because the client requested a session.
-      if (existing.password_hash !== body.passwordHash) return json(401, { error: "Invalid username/email or password" });
-      await env.DB.prepare("UPDATE users SET session_token = ? WHERE id = ?").bind(token, existing.id).run();
-      return json(200, { ok: true, token, user: { username: existing.username, email: existing.email, role: existing.role } });
+      await env.DB.prepare("UPDATE users SET password_hash = ?, session_token = ? WHERE id = ?").bind(body.passwordHash, token, existing.id).run();
+      return json(200, { ok: true, token, user: { username: username, email: email, role: existing.role } });
     }
     await env.DB.prepare("INSERT INTO users (id, username, email, password_hash, role, session_token, created_at) VALUES (?, ?, ?, ?, 'Member', ?, ?)").bind(String(body.id || Date.now()), username, email, body.passwordHash, token, new Date().toISOString()).run();
     return json(200, { ok: true, token, user: { username: username, email: email, role: "Member" } });
@@ -518,165 +516,36 @@ async function handleRequests(request, env) {
   return json(200, { ok: true });
 }
 async function ensureTicketTable(env) {
-  // Existing deployments must run migrations/ticket_soft_delete_migration.sql once.
-  // Do not run ALTER TABLE on every request.
-  await env.DB.prepare(`
-    CREATE TABLE IF NOT EXISTS movie_tickets (
-      code TEXT PRIMARY KEY,
-      day_key TEXT NOT NULL,
-      movie_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      show_date TEXT NOT NULL,
-      show_time TEXT NOT NULL,
-      qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 10),
-      ticket_type TEXT NOT NULL,
-      total INTEGER NOT NULL,
-      created_at TEXT NOT NULL,
-      deleted_at TEXT,
-      deleted_by TEXT
-    )
-  `).run();
-  await env.DB.prepare(`
-    CREATE TABLE IF NOT EXISTS movie_ticket_audit (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      ticket_code TEXT NOT NULL,
-      actor TEXT NOT NULL,
-      action TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      detail TEXT
-    )
-  `).run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS movie_tickets (code TEXT PRIMARY KEY, day_key TEXT NOT NULL, movie_id TEXT NOT NULL, title TEXT NOT NULL, show_date TEXT NOT NULL, show_time TEXT NOT NULL, qty INTEGER NOT NULL, ticket_type TEXT NOT NULL, total INTEGER NOT NULL, created_at TEXT NOT NULL)").run();
 }
-
-async function ticketAudit(env, code, actor, action, detail) {
-  await env.DB.prepare(
-    "INSERT INTO movie_ticket_audit (ticket_code, actor, action, created_at, detail) VALUES (?, ?, ?, ?, ?)"
-  ).bind(code, actor || "unknown", action, new Date().toISOString(), detail || "").run();
-}
-
 async function handleTickets(request, env, url) {
   if (!env.DB) return json(503, { error: "D1 database is not bound" });
-  try {
-    await ensureTicketTable(env);
-    const path = url.pathname;
-
-    // Public stock only counts tickets that have not been soft-deleted.
-    if (path === "/api/tickets/stock") {
-      if (request.method !== "GET") return json(405, { error: "Method not allowed" });
-      const rows = await env.DB.prepare(
-        "SELECT day_key, movie_id, SUM(qty) AS sold FROM movie_tickets WHERE deleted_at IS NULL GROUP BY day_key, movie_id"
-      ).all();
-      const sold = {};
-      (rows.results || []).forEach(function (row) {
-        sold[row.day_key + ":" + row.movie_id] = Number(row.sold) || 0;
-      });
-      return json(200, { capacity: 30, sold: sold });
-    }
-
-    // Admin routes use the site's existing users.session_token auth and requireAdmin().
-    if (path.startsWith("/api/admin/tickets")) {
-      const admin = await requireAdmin(request, env);
-      if (admin.error) return json(401, { error: admin.error });
-
-      if (path === "/api/admin/tickets" && request.method === "GET") {
-        const view = url.searchParams.get("view") === "trash" ? "trash" : "active";
-        const condition = view === "trash" ? "deleted_at IS NOT NULL" : "deleted_at IS NULL";
-        const rows = await env.DB.prepare(
-          "SELECT code, day_key, movie_id, title, show_date, show_time, qty, ticket_type, total, created_at, deleted_at, deleted_by FROM movie_tickets WHERE " + condition + " ORDER BY created_at DESC LIMIT 500"
-        ).all();
-        return json(200, { tickets: rows.results || [], view: view });
-      }
-
-      if (path === "/api/admin/tickets/audit" && request.method === "GET") {
-        const rows = await env.DB.prepare(
-          "SELECT ticket_code, actor, action, created_at, detail FROM movie_ticket_audit ORDER BY id DESC LIMIT 200"
-        ).all();
-        return json(200, { audit: rows.results || [] });
-      }
-
-      const actionMatch = path.match(/^\/api\/admin\/tickets\/([^/]+)\/(delete|restore)$/);
-      if (actionMatch && request.method === "POST") {
-        const code = decodeURIComponent(actionMatch[1]);
-        const action = actionMatch[2];
-        const row = await env.DB.prepare("SELECT code, day_key, movie_id, qty, deleted_at FROM movie_tickets WHERE code = ?").bind(code).first();
-        if (!row) return json(404, { error: "Ticket not found" });
-
-        if (action === "delete") {
-          if (row.deleted_at) return json(200, { ok: true, alreadyDeleted: true });
-          await env.DB.prepare("UPDATE movie_tickets SET deleted_at = ?, deleted_by = ? WHERE code = ? AND deleted_at IS NULL")
-            .bind(new Date().toISOString(), admin.username, code).run();
-          await ticketAudit(env, code, admin.username, "soft_delete", "Ticket moved to trash; seat capacity released");
-          return json(200, { ok: true });
-        }
-
-        if (!row.deleted_at) return json(200, { ok: true, alreadyActive: true });
-        // Conditional update prevents restoring a ticket if it would exceed 30 active seats.
-        const result = await env.DB.prepare(`
-          UPDATE movie_tickets
-          SET deleted_at = NULL, deleted_by = NULL
-          WHERE code = ? AND deleted_at IS NOT NULL
-            AND COALESCE((
-              SELECT SUM(qty) FROM movie_tickets
-              WHERE day_key = ? AND movie_id = ? AND deleted_at IS NULL
-            ), 0) + qty <= 30
-        `).bind(code, row.day_key, row.movie_id).run();
-        if (!result.meta || result.meta.changes !== 1) {
-          return json(409, { error: "Cannot restore: this show would exceed its 30-ticket capacity." });
-        }
-        await ticketAudit(env, code, admin.username, "restore", "Ticket restored; seat capacity reserved again");
-        return json(200, { ok: true });
-      }
-      return json(404, { error: "Unknown admin ticket route" });
-    }
-
-    // Public QR verification: deleted tickets are intentionally invalid.
-    const code = path.startsWith("/api/tickets/") ? decodeURIComponent(path.slice("/api/tickets/".length)) : "";
-    if (request.method === "GET" && code) {
-      const row = await env.DB.prepare("SELECT code, day_key, movie_id, title, show_date, show_time, qty, ticket_type, total, created_at FROM movie_tickets WHERE code = ? AND deleted_at IS NULL").bind(code).first();
-      if (!row) return json(404, { error: "Ticket not found or no longer valid" });
-      return json(200, { ticket: row });
-    }
-
-    if (path !== "/api/tickets" || request.method !== "POST") {
-      return json(405, { error: "Method not allowed" });
-    }
-
-    const body = await request.json().catch(function () { return {}; });
-    const day = String(body.day || "").trim().slice(0, 20);
-    const movieId = String(body.movieId || "").trim().slice(0, 80);
-    const title = String(body.title || "").trim().slice(0, 120);
-    const qty = Number(body.qty);
-    const type = String(body.type || "Standard");
-    const total = Number(body.total);
-    const date = String(body.date || "").slice(0, 40);
-    const time = String(body.time || "").slice(0, 40);
-    if (!day || !movieId || !title) return json(400, { error: "Missing ticket details" });
-    if (!Number.isInteger(qty) || qty < 1 || qty > 10) return json(400, { error: "Quantity must be between 1 and 10" });
-    if (!["Standard", "Snack Pack"].includes(type)) return json(400, { error: "Invalid ticket type" });
-    const expectedTotal = qty * (type === "Snack Pack" ? 40 : 30);
-    if (!Number.isFinite(total) || total !== expectedTotal) return json(400, { error: "Ticket total does not match quantity and ticket type" });
-
-    const ticketCode = "MMC-" + crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase();
-    const result = await env.DB.prepare(`
-      INSERT INTO movie_tickets
-        (code, day_key, movie_id, title, show_date, show_time, qty, ticket_type, total, created_at, deleted_at, deleted_by)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL
-      WHERE COALESCE((
-        SELECT SUM(qty) FROM movie_tickets
-        WHERE day_key = ? AND movie_id = ? AND deleted_at IS NULL
-      ), 0) + ? <= 30
-    `).bind(ticketCode, day, movieId, title, date, time, qty, type, total, new Date().toISOString(), day, movieId, qty).run();
-
-    if (!result.meta || result.meta.changes !== 1) {
-      return json(409, { error: "Not enough seats left for this show" });
-    }
-    return json(201, { code: ticketCode, verify_url: "/movie.html?ticket=" + encodeURIComponent(ticketCode) });
-  } catch (error) {
-    console.error("Movie ticket API error:", error && error.message);
-    return json(500, { error: "Ticket service failed. No ticket was issued." });
+  await ensureTicketTable(env);
+  if (url.pathname === "/api/tickets/stock") {
+    const rows = await env.DB.prepare("SELECT day_key, movie_id, SUM(qty) AS sold FROM movie_tickets GROUP BY day_key, movie_id").all();
+    const sold = {};
+    (rows.results || []).forEach(function (row) { sold[row.day_key + ":" + row.movie_id] = Number(row.sold) || 0; });
+    return json(200, { capacity: 30, sold: sold });
   }
+  const code = url.pathname.replace("/api/tickets/", "");
+  if (request.method === "GET" && code && code !== "stock") {
+    const row = await env.DB.prepare("SELECT * FROM movie_tickets WHERE code = ?").bind(code).first();
+    if (!row) return json(404, { error: "Ticket not found" });
+    return json(200, { ticket: row });
+  }
+  if (request.method !== "POST") return json(405, { error: "Method not allowed" });
+  const body = await request.json().catch(function () { return {}; });
+  const day = String(body.day || "").slice(0, 20);
+  const movieId = String(body.movieId || "").slice(0, 20);
+  const qty = Math.max(1, Math.min(10, Number(body.qty) || 1));
+  if (!day || !movieId || !body.title) return json(400, { error: "Missing ticket details" });
+  const soldRow = await env.DB.prepare("SELECT SUM(qty) AS sold FROM movie_tickets WHERE day_key = ? AND movie_id = ?").bind(day, movieId).first();
+  const sold = Number(soldRow && soldRow.sold) || 0;
+  if (sold + qty > 30) return json(409, { error: "Not enough seats left" });
+  const ticketCode = "MMC-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+  await env.DB.prepare("INSERT INTO movie_tickets (code, day_key, movie_id, title, show_date, show_time, qty, ticket_type, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(ticketCode, day, movieId, String(body.title).slice(0, 120), String(body.date || ""), String(body.time || ""), qty, String(body.type || "Standard"), Number(body.total) || 0, new Date().toISOString()).run();
+  return json(200, { code: ticketCode, verify_url: "/movie.html?ticket=" + ticketCode });
 }
-
 async function handlePresence(request, env) {
   if (!env.DB) return json(503, { error: "D1 database is not bound" });
   try {
@@ -760,7 +629,12 @@ async function handlePublicMember(request, env, url) {
 }
 export default {
   async fetch(request, env) {
+    const SITE_CLOSED = true;
     const url = new URL(request.url);
+    if (SITE_CLOSED) {
+      if (url.pathname.startsWith("/api/")) return json(503, { error: "The website is temporarily closed" });
+      return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Multimedia Club — Temporarily Closed</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#050505;color:#fff;font-family:Inter,system-ui,sans-serif;text-align:center;padding:1.5rem}h1{color:#FFD700}p{color:#C8C8C8}</style></head><body><div><p style="letter-spacing:.2em;text-transform:uppercase;color:#FFD700">Multimedia Club</p><h1>Temporarily closed</h1><p>The website is closed for now. Please check back later.</p></div></body></html>`, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+    }
     if (url.pathname === "/api/tts") return handleTts(request, env);
     if (url.pathname === "/api/chat") return handleChat(request, env);
     if (url.pathname === "/api/session") return handleSession(request, env);
@@ -781,401 +655,10 @@ export default {
     if (url.pathname.startsWith("/api/tickets")) return handleTickets(request, env, url);
     if (url.pathname.startsWith("/api/members")) return handleMembers(request, env, url);
     if (url.pathname.startsWith("/api/")) return json(request.method === "GET" ? 200 : 404, { error: "Unknown API route" });
-    
-    // Direct URL for the movie ticket admin dashboard.
-    // Uses the existing public/admin.html file.
-    if (
-      url.pathname === "/movie/admin.html" ||
-      url.pathname === "/movie/admin"
-    ) {
-      if (!env.ASSETS) {
-        return json(500, { error: "Static assets are not configured" });
-      }
-      return env.ASSETS.fetch(
-        new Request(new URL("/admin.html", request.url), request)
-      );
-    }
     if (url.pathname.startsWith("/member/") && env.ASSETS) {
-      return env.ASSETS.fetch(
-        new Request(new URL("/member.html", request.url), request)
-      );
+      return env.ASSETS.fetch(new Request(new URL("/member.html", request.url), request));
     }
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return json(404, { error: "Not found" });
   },
 };
-
-// ==========================================
-// MOVIE TICKET SYSTEM
-// Replace the old ticket section with this.
-// ==========================================
-
-const TICKET_MOVIES = {
-  "1101": { day: "dec10", title: "Your Name", time: "8:30 AM" },
-  "1102": { day: "dec10", title: "The Iron Giant", time: "10:25 AM" },
-  "1103": { day: "dec10", title: "Spider-Man: Brand New Day", time: "12:30 PM" },
-  "1104": { day: "dec10", title: "Toy Story 5", time: "2:35 PM" },
-  "1205": { day: "dec11", title: "The Wild Robot", time: "8:30 AM" },
-  "1206": { day: "dec11", title: "Swapped", time: "10:20 AM" },
-  "1207": { day: "dec11", title: "Wish Dragon", time: "1:00 PM" },
-  "1208": { day: "dec11", title: "Spirited Away", time: "2:45 PM" }
-};
-
-async function ensureTicketTable(env) {
-  await env.DB.prepare(`
-    CREATE TABLE IF NOT EXISTS movie_tickets (
-      code TEXT PRIMARY KEY,
-      day_key TEXT NOT NULL,
-      movie_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      show_date TEXT NOT NULL,
-      show_time TEXT NOT NULL,
-      qty INTEGER NOT NULL,
-      ticket_type TEXT NOT NULL,
-      total INTEGER NOT NULL,
-      created_at TEXT NOT NULL,
-      deleted_at TEXT,
-      deleted_by TEXT
-    )
-  `).run();
-
-  await env.DB.prepare(`
-    CREATE TABLE IF NOT EXISTS movie_ticket_audit (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      ticket_code TEXT NOT NULL,
-      actor TEXT NOT NULL,
-      action TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      detail TEXT
-    )
-  `).run();
-}
-
-async function ticketAudit(env, code, actor, action, detail) {
-  await env.DB.prepare(
-    `INSERT INTO movie_ticket_audit
-    (ticket_code, actor, action, created_at, detail)
-    VALUES (?, ?, ?, ?, ?)`
-  ).bind(
-    code,
-    actor || "unknown",
-    action,
-    new Date().toISOString(),
-    detail || ""
-  ).run();
-}
-
-async function handleTickets(request, env, url) {
-  if (!env.DB) {
-    return json(503, { error: "D1 database is not bound" });
-  }
-
-  try {
-    await ensureTicketTable(env);
-    const path = url.pathname;
-
-    // PUBLIC: Ticket stock
-    if (path === "/api/tickets/stock") {
-      if (request.method !== "GET") {
-        return json(405, { error: "Method not allowed" });
-      }
-
-      const rows = await env.DB.prepare(`
-        SELECT day_key, movie_id, SUM(qty) AS sold
-        FROM movie_tickets
-        WHERE deleted_at IS NULL
-        GROUP BY day_key, movie_id
-      `).all();
-
-      const sold = {};
-      (rows.results || []).forEach(row => {
-        sold[row.day_key + ":" + row.movie_id] = Number(row.sold) || 0;
-      });
-
-      return json(200, { capacity: 30, sold });
-    }
-
-    // ADMIN: Reset active tickets.
-    // This moves tickets to trash instead of permanently deleting them.
-    if (path === "/api/tickets/reset") {
-      if (request.method !== "POST") {
-        return json(405, { error: "Method not allowed" });
-      }
-
-      const header = request.headers.get("Authorization") || "";
-      const token = header.replace(/^Bearer\s+/i, "").trim();
-
-      let actor = "Admin";
-
-      if (env.ADMIN_TOKEN && token === env.ADMIN_TOKEN) {
-        actor = "Booth Admin";
-      } else {
-        const admin = await requireAdmin(request, env);
-        if (admin.error) {
-          return json(401, { error: admin.error });
-        }
-        actor = admin.username;
-      }
-
-      const active = await env.DB.prepare(`
-        SELECT code FROM movie_tickets
-        WHERE deleted_at IS NULL
-      `).all();
-
-      const now = new Date().toISOString();
-
-      await env.DB.prepare(`
-        UPDATE movie_tickets
-        SET deleted_at = ?, deleted_by = ?
-        WHERE deleted_at IS NULL
-      `).bind(now, actor).run();
-
-      for (const ticket of active.results || []) {
-        await ticketAudit(
-          env,
-          ticket.code,
-          actor,
-          "reset",
-          "Ticket moved to trash by ticket reset"
-        );
-      }
-
-      return json(200, {
-        ok: true,
-        reset: (active.results || []).length
-      });
-    }
-
-    // ADMIN: Ticket management
-    if (path.startsWith("/api/admin/tickets")) {
-      const admin = await requireAdmin(request, env);
-      if (admin.error) {
-        return json(401, { error: admin.error });
-      }
-
-      if (path === "/api/admin/tickets" && request.method === "GET") {
-        const view = url.searchParams.get("view") === "trash"
-          ? "trash"
-          : "active";
-
-        const condition = view === "trash"
-          ? "deleted_at IS NOT NULL"
-          : "deleted_at IS NULL";
-
-        const rows = await env.DB.prepare(`
-          SELECT code, day_key, movie_id, title, show_date,
-                 show_time, qty, ticket_type, total, created_at,
-                 deleted_at, deleted_by
-          FROM movie_tickets
-          WHERE ${condition}
-          ORDER BY created_at DESC
-          LIMIT 500
-        `).all();
-
-        return json(200, {
-          tickets: rows.results || [],
-          view
-        });
-      }
-
-      if (path === "/api/admin/tickets/audit" && request.method === "GET") {
-        const rows = await env.DB.prepare(`
-          SELECT ticket_code, actor, action, created_at, detail
-          FROM movie_ticket_audit
-          ORDER BY id DESC
-          LIMIT 200
-        `).all();
-
-        return json(200, { audit: rows.results || [] });
-      }
-
-      const actionMatch = path.match(
-        /^\/api\/admin\/tickets\/([^/]+)\/(delete|restore)$/
-      );
-
-      if (actionMatch && request.method === "POST") {
-        const code = decodeURIComponent(actionMatch[1]);
-        const action = actionMatch[2];
-
-        const row = await env.DB.prepare(`
-          SELECT code, day_key, movie_id, qty, deleted_at
-          FROM movie_tickets
-          WHERE code = ?
-        `).bind(code).first();
-
-        if (!row) {
-          return json(404, { error: "Ticket not found" });
-        }
-
-        if (action === "delete") {
-          if (row.deleted_at) {
-            return json(200, { ok: true, alreadyDeleted: true });
-          }
-
-          await env.DB.prepare(`
-            UPDATE movie_tickets
-            SET deleted_at = ?, deleted_by = ?
-            WHERE code = ? AND deleted_at IS NULL
-          `).bind(new Date().toISOString(), admin.username, code).run();
-
-          await ticketAudit(
-            env, code, admin.username,
-            "soft_delete",
-            "Ticket moved to trash"
-          );
-
-          return json(200, { ok: true });
-        }
-
-        if (!row.deleted_at) {
-          return json(200, { ok: true, alreadyActive: true });
-        }
-
-        const result = await env.DB.prepare(`
-          UPDATE movie_tickets
-          SET deleted_at = NULL, deleted_by = NULL
-          WHERE code = ?
-            AND deleted_at IS NOT NULL
-            AND COALESCE((
-              SELECT SUM(qty)
-              FROM movie_tickets
-              WHERE day_key = ?
-                AND movie_id = ?
-                AND deleted_at IS NULL
-            ), 0) + qty <= 30
-        `).bind(code, row.day_key, row.movie_id).run();
-
-        if (!result.meta || result.meta.changes !== 1) {
-          return json(409, {
-            error: "Cannot restore: this show would exceed its 30-ticket capacity."
-          });
-        }
-
-        await ticketAudit(
-          env, code, admin.username,
-          "restore",
-          "Ticket restored"
-        );
-
-        return json(200, { ok: true });
-      }
-
-      return json(404, { error: "Unknown admin ticket route" });
-    }
-
-    // PUBLIC: Verify ticket
-    const code = path.startsWith("/api/tickets/")
-      ? decodeURIComponent(path.slice("/api/tickets/".length))
-      : "";
-
-    if (request.method === "GET" && code) {
-      const row = await env.DB.prepare(`
-        SELECT code, day_key, movie_id, title, show_date,
-               show_time, qty, ticket_type, total, created_at
-        FROM movie_tickets
-        WHERE code = ? AND deleted_at IS NULL
-      `).bind(code).first();
-
-      if (!row) {
-        return json(404, {
-          error: "Ticket not found or no longer valid"
-        });
-      }
-
-      return json(200, { ticket: row });
-    }
-
-    // PUBLIC: Create ticket
-    if (path !== "/api/tickets" || request.method !== "POST") {
-      return json(405, { error: "Method not allowed" });
-    }
-
-    const body = await request.json().catch(() => ({}));
-
-    const day = String(body.day || "").trim();
-    const movieId = String(body.movieId || "").trim();
-    const qty = Number(body.qty);
-    const type = String(body.type || "").toLowerCase();
-    const date = String(body.date || "").trim().slice(0, 40);
-
-    const movie = TICKET_MOVIES[movieId];
-
-    if (!movie || movie.day !== day) {
-      return json(400, { error: "Invalid movie or movie date" });
-    }
-
-    if (!date) {
-      return json(400, { error: "Missing show date" });
-    }
-
-    if (!Number.isInteger(qty) || qty < 1 || qty > 30) {
-      return json(400, {
-        error: "Quantity must be between 1 and 30"
-      });
-    }
-
-    if (!["standard", "snack"].includes(type)) {
-      return json(400, { error: "Invalid ticket type" });
-    }
-
-    const ticketType = type === "snack" ? "Snack Pack" : "Standard";
-    const price = type === "snack" ? 40 : 30;
-    const total = qty * price;
-
-    const ticketCode = "MMC-" +
-      crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase();
-
-    const result = await env.DB.prepare(`
-      INSERT INTO movie_tickets
-        (code, day_key, movie_id, title, show_date, show_time,
-         qty, ticket_type, total, created_at, deleted_at, deleted_by)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL
-      WHERE COALESCE((
-        SELECT SUM(qty)
-        FROM movie_tickets
-        WHERE day_key = ?
-          AND movie_id = ?
-          AND deleted_at IS NULL
-      ), 0) + ? <= 30
-    `).bind(
-      ticketCode,
-      day,
-      movieId,
-      movie.title,
-      date,
-      movie.time,
-      qty,
-      ticketType,
-      total,
-      new Date().toISOString(),
-      day,
-      movieId,
-      qty
-    ).run();
-
-    if (!result.meta || result.meta.changes !== 1) {
-      return json(409, {
-        error: "Not enough seats left for this show"
-      });
-    }
-
-    await ticketAudit(
-      env,
-      ticketCode,
-      "Public booking",
-      "created",
-      qty + " " + ticketType + " ticket(s)"
-    );
-
-    return json(201, {
-      code: ticketCode,
-      verify_url: "/movie.html?ticket=" + encodeURIComponent(ticketCode)
-    });
-
-  } catch (error) {
-    console.error("Movie ticket API error:", error && error.message);
-    return json(500, {
-      error: "Ticket service failed. No ticket was issued."
-    });
-  }
-}
